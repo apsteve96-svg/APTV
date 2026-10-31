@@ -1,0 +1,82 @@
+package com.aptv.app.browser
+
+import android.os.Handler
+import android.os.Looper
+import android.webkit.JavascriptInterface
+import java.util.Locale
+
+data class DetectedVideo(
+    val url: String,
+    val title: String,
+    val format: String
+)
+
+class VideoDetectionBridge(
+    private val callback: (DetectedVideo) -> Unit
+) {
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val detected = mutableSetOf<String>()
+
+    @JavascriptInterface
+    fun onVideoFound(url: String, title: String, mimeType: String) {
+        inspect(url, title, mimeType)
+    }
+
+    fun inspect(
+        url: String?,
+        title: String = "",
+        mimeType: String = ""
+    ) {
+        if (url.isNullOrBlank()) return
+
+        val cleanUrl = url.trim()
+
+        if (
+            !cleanUrl.startsWith("https://") &&
+            !cleanUrl.startsWith("http://")
+        ) return
+
+        val lower = cleanUrl.lowercase(Locale.ROOT)
+        val mime = mimeType.lowercase(Locale.ROOT)
+
+        val format = when {
+            lower.substringBefore("?").endsWith(".m3u8") ||
+                mime.contains("mpegurl") -> "HLS"
+
+            lower.substringBefore("?").endsWith(".mpd") ||
+                mime.contains("dash+xml") -> "DASH"
+
+            lower.substringBefore("?").endsWith(".mp4") ||
+                mime.contains("video/mp4") -> "MP4"
+
+            lower.substringBefore("?").endsWith(".webm") ||
+                mime.contains("video/webm") -> "WEBM"
+
+            lower.substringBefore("?").endsWith(".m4v") -> "M4V"
+
+            lower.substringBefore("?").endsWith(".mov") -> "MOV"
+
+            else -> return
+        }
+
+        synchronized(detected) {
+            if (!detected.add(cleanUrl)) return
+        }
+
+        val candidate = DetectedVideo(
+            url = cleanUrl,
+            title = title.ifBlank { "Vidéo détectée" },
+            format = format
+        )
+
+        mainHandler.post {
+            callback(candidate)
+        }
+    }
+
+    fun clearDetected() {
+        synchronized(detected) {
+            detected.clear()
+        }
+    }
+}

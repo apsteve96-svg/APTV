@@ -1,11 +1,22 @@
 package com.aptv.app
 
-import android.graphics.Bitmap
-import android.net.Uri
 import android.os.Bundle
-import android.webkit.WebChromeClient
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import android.app.PictureInPictureParams
+import android.content.res.Configuration
+import android.os.Build
+import android.util.Rational
+
+import android.content.ComponentName
+import android.net.Uri
+import java.util.concurrent.Executor
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.aptv.app.player.PlaybackService
+
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -19,17 +30,20 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import com.aptv.app.browser.BrowserScreen
+import com.aptv.app.browser.DetectedVideo
+import com.aptv.app.player.PlayerStatus
+import com.aptv.app.player.StreamDiagnosticsReader
+import com.aptv.app.settings.APTVSettings
+import com.aptv.app.settings.PlaybackProfile
+import com.aptv.app.settings.SettingsRepository
 
 private val AppBackground = Color(0xFF0B1016)
 private val AppSurface = Color(0xFF151E28)
@@ -39,9 +53,55 @@ private val AppText = Color(0xFFF2F6F8)
 private val AppMuted = Color(0xFF9BAAB7)
 
 class MainActivity : ComponentActivity() {
+
+    private var pipEnabled = false
+
+    var isPipMode by mutableStateOf(false)
+        private set
+
+    fun setPipEnabled(enabled: Boolean) {
+        pipEnabled = enabled
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val builder = PictureInPictureParams.Builder()
+                .setAspectRatio(Rational(16, 9))
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                builder.setAutoEnterEnabled(enabled)
+            }
+
+            setPictureInPictureParams(builder.build())
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+
+        if (pipEnabled &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+        ) {
+            enterPictureInPictureMode(
+                PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational(16, 9))
+                    .build()
+            )
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration
+    ) {
+        super.onPictureInPictureModeChanged(
+            isInPictureInPictureMode,
+            newConfig
+        )
+        isPipMode = isInPictureInPictureMode
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -60,24 +120,87 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class AppPage {
-    HOME, BROWSER, PLAYER
+    HOME, BROWSER, PLAYER, SETTINGS
 }
 
 @Composable
 private fun APTVApp() {
+    val context = LocalContext.current
+
+    val sessionToken = remember(context) {
+        SessionToken(context, ComponentName(context, PlaybackService::class.java))
+    }
+
+    val controllerFuture = remember(sessionToken) {
+        MediaController.Builder(context, sessionToken).buildAsync()
+    }
+
+    var mediaController by remember {
+        mutableStateOf<MediaController?>(null)
+    }
+
+    DisposableEffect(controllerFuture) {
+        val listener = Runnable {
+            mediaController = runCatching {
+                controllerFuture.get()
+            }.getOrNull()
+        }
+
+        controllerFuture.addListener(listener, Executor { it.run() })
+
+        onDispose {
+            MediaController.releaseFuture(controllerFuture)
+        }
+    }
+
     var page by remember { mutableStateOf(AppPage.HOME) }
+
+    var controllerPlaying by remember {
+        mutableStateOf(false)
+    }
+
+    DisposableEffect(mediaController) {
+        val player = mediaController
+
+        if (player == null) {
+            controllerPlaying = false
+            onDispose { }
+        } else {
+            val listener = object : Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    controllerPlaying = isPlaying
+                }
+            }
+
+            player.addListener(listener)
+            controllerPlaying = player.isPlaying
+
+            onDispose {
+                player.removeListener(listener)
+            }
+        }
+    }
+
+    val activity = context as? MainActivity
+    val pipMode = activity?.isPipMode ?: false
+
+    SideEffect {
+        activity?.setPipEnabled(
+            page == AppPage.PLAYER && controllerPlaying
+        )
+    }
+
+    var selectedVideo by remember { mutableStateOf<DetectedVideo?>(null) }
 
     Scaffold(
         containerColor = AppBackground,
         topBar = {
-            Surface(
-                color = AppBackground,
-                shadowElevation = 2.dp
-            ) {
+            if (!pipMode) {
+            Surface(color = AppBackground, shadowElevation = 2.dp) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 15.dp),
+                        .padding(horizontal = 18.dp, vertical = 13.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
@@ -130,8 +253,10 @@ private fun APTVApp() {
                     }
                 }
             }
+            }
         },
         bottomBar = {
+            if (!pipMode) {
             NavigationBar(
                 containerColor = AppSurface,
                 contentColor = AppText
@@ -142,20 +267,25 @@ private fun APTVApp() {
                     icon = { Text("⌂", fontSize = 21.sp) },
                     label = { Text("Accueil") }
                 )
-
                 NavigationBarItem(
                     selected = page == AppPage.BROWSER,
                     onClick = { page = AppPage.BROWSER },
                     icon = { Text("◎", fontSize = 21.sp) },
-                    label = { Text("Navigateur") }
+                    label = { Text("Web") }
                 )
-
                 NavigationBarItem(
                     selected = page == AppPage.PLAYER,
                     onClick = { page = AppPage.PLAYER },
                     icon = { Text("▶", fontSize = 19.sp) },
                     label = { Text("Lecteur") }
                 )
+                NavigationBarItem(
+                    selected = page == AppPage.SETTINGS,
+                    onClick = { page = AppPage.SETTINGS },
+                    icon = { Text("⚙", fontSize = 19.sp) },
+                    label = { Text("Réglages") }
+                )
+            }
             }
         }
     ) { padding ->
@@ -167,12 +297,25 @@ private fun APTVApp() {
             when (page) {
                 AppPage.HOME -> HomeScreen(
                     openBrowser = { page = AppPage.BROWSER },
-                    openPlayer = { page = AppPage.PLAYER }
+                    openPlayer = { page = AppPage.PLAYER },
+                    openSettings = { page = AppPage.SETTINGS }
                 )
 
-                AppPage.BROWSER -> BrowserScreen()
+                AppPage.BROWSER -> BrowserScreen(
+                    onOpenVideo = { video ->
+                        selectedVideo = video
+                        page = AppPage.PLAYER
+                    }
+                )
 
-                AppPage.PLAYER -> PlayerScreen()
+                AppPage.PLAYER -> PlayerScreen(
+                    initialVideo = selectedVideo,
+                    onVideoConsumed = { selectedVideo = null },
+                    controller = mediaController,
+                    pipMode = pipMode
+                )
+
+                AppPage.SETTINGS -> SettingsScreen()
             }
         }
     }
@@ -181,7 +324,8 @@ private fun APTVApp() {
 @Composable
 private fun HomeScreen(
     openBrowser: () -> Unit,
-    openPlayer: () -> Unit
+    openPlayer: () -> Unit,
+    openSettings: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -215,12 +359,10 @@ private fun HomeScreen(
             lineHeight = 22.sp
         )
 
-        Spacer(Modifier.height(4.dp))
-
         HomeFeatureCard(
             symbol = "◎",
             title = "Navigateur Internet",
-            description = "Accédez à vos sites préférés et explorez les contenus vidéo du Web.",
+            description = "Accédez à vos sites préférés et détectez les flux vidéo compatibles.",
             action = "Ouvrir le navigateur",
             onClick = openBrowser
         )
@@ -228,9 +370,17 @@ private fun HomeScreen(
         HomeFeatureCard(
             symbol = "▶",
             title = "Lecteur multimédia",
-            description = "Lisez vos flux vidéo et vos fichiers compatibles avec le moteur multimédia APTV.",
+            description = "Lisez vos flux HLS, DASH et fichiers vidéo pris en charge par Media3.",
             action = "Ouvrir le lecteur",
             onClick = openPlayer
+        )
+
+        HomeFeatureCard(
+            symbol = "⚙",
+            title = "Configuration",
+            description = "Personnalisez le comportement du navigateur et les profils de lecture.",
+            action = "Configurer APTV",
+            onClick = openSettings
         )
 
         Surface(
@@ -251,15 +401,13 @@ private fun HomeScreen(
                 )
 
                 Text(
-                    "Un navigateur intégré et un moteur de lecture multimédia basés sur les technologies Android.",
+                    "Un navigateur intégré et un moteur multimédia basés sur les technologies Android.",
                     color = AppMuted,
                     fontSize = 12.sp,
                     lineHeight = 19.sp
                 )
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     TechTag("WEB")
                     TechTag("HLS")
                     TechTag("DASH")
@@ -269,16 +417,12 @@ private fun HomeScreen(
         }
 
         Text(
-            "APTV Ultimate • Version personnelle 1.0",
+            "APTV Ultimate • Version personnelle 2.0",
             color = AppMuted,
             fontSize = 10.sp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 5.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
+            textAlign = TextAlign.Center
         )
-
-        Spacer(Modifier.height(10.dp))
     }
 }
 
@@ -293,9 +437,7 @@ private fun HomeFeatureCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = AppSurface
-        )
+        colors = CardDefaults.cardColors(containerColor = AppSurface)
     ) {
         Column(
             modifier = Modifier.padding(18.dp),
@@ -353,397 +495,465 @@ private fun TechTag(label: String) {
             color = AppAccent,
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(
-                horizontal = 8.dp,
-                vertical = 6.dp
-            )
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
         )
     }
 }
 
+
 @Composable
-private fun BrowserScreen() {
+private fun PlayerScreen(
+    initialVideo: DetectedVideo?,
+    onVideoConsumed: () -> Unit,
+    controller: MediaController?,
+    pipMode: Boolean
+) {
     val context = LocalContext.current
+    val settings = remember { SettingsRepository.load(context) }
 
-    var address by remember {
-        mutableStateOf("https://www.google.com")
-    }
+    var address by remember { mutableStateOf("") }
+    var playerStatus by remember { mutableStateOf(PlayerStatus()) }
+    var speed by remember { mutableFloatStateOf(1f) }
 
-    var progress by remember { mutableIntStateOf(0) }
-    var canGoBack by remember { mutableStateOf(false) }
-    var canGoForward by remember { mutableStateOf(false) }
-
-    val webView = remember {
-        WebView(context).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.loadsImagesAutomatically = true
-            settings.mediaPlaybackRequiresUserGesture = true
-            settings.javaScriptCanOpenWindowsAutomatically = false
-
-            webChromeClient = object : WebChromeClient() {
-                override fun onProgressChanged(
-                    view: WebView?,
-                    newProgress: Int
-                ) {
-                    progress = newProgress
-                }
-            }
-
-            webViewClient = object : WebViewClient() {
-                override fun onPageStarted(
-                    view: WebView?,
-                    url: String?,
-                    favicon: Bitmap?
-                ) {
-                    if (url != null) address = url
-                    progress = 5
-                }
-
-                override fun onPageFinished(
-                    view: WebView?,
-                    url: String?
-                ) {
-                    if (url != null) address = url
-                    progress = 100
-                    canGoBack = canGoBack()
-                    canGoForward = canGoForward()
-                }
-            }
-
-            loadUrl("https://www.google.com")
-        }
-    }
-
-    fun navigate(input: String) {
-        val value = input.trim()
-        if (value.isEmpty()) return
-
-        val target = when {
-            value.startsWith("https://") ||
-                value.startsWith("http://") -> value
-
-            value.contains(".") &&
-                !value.contains(" ") -> "https://$value"
-
-            else -> "https://www.google.com/search?q=${Uri.encode(value)}"
-        }
-
-        address = target
-        webView.loadUrl(target)
-    }
-
-    BackHandler(enabled = canGoBack) {
-        webView.goBack()
-    }
-
-    DisposableEffect(webView) {
-        onDispose {
-            webView.stopLoading()
-            webView.destroy()
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(AppBackground)
-    ) {
-        Text(
-            "NAVIGATEUR",
-            color = AppAccent,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 2.sp,
-            modifier = Modifier.padding(
-                start = 16.dp,
-                top = 13.dp,
-                bottom = 8.dp
-            )
+    fun refreshStatus(player: Player) {
+        playerStatus = PlayerStatus(
+            state = when (player.playbackState) {
+                Player.STATE_IDLE -> "IDLE"
+                Player.STATE_BUFFERING -> "BUFFERING"
+                Player.STATE_READY -> "READY"
+                Player.STATE_ENDED -> "ENDED"
+                else -> "UNKNOWN"
+            },
+            isPlaying = player.isPlaying,
+            position = player.currentPosition.coerceAtLeast(0L),
+            duration = player.duration.takeIf { it > 0L } ?: 0L,
+            bufferedPosition = player.bufferedPosition.coerceAtLeast(0L),
+            error = player.playerError?.message
         )
+    }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            OutlinedTextField(
-                value = address,
-                onValueChange = { address = it },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                label = { Text("Adresse ou recherche") }
-            )
+    DisposableEffect(controller) {
+        if (controller == null) {
+            onDispose { }
+        } else {
+            val listener = object : Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    refreshStatus(controller)
+                }
 
-            Button(
-                onClick = { navigate(address) },
-                shape = RoundedCornerShape(12.dp),
-                contentPadding = PaddingValues(
-                    horizontal = 13.dp,
-                    vertical = 14.dp
-                )
-            ) {
-                Text("GO")
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    refreshStatus(controller)
+                }
+
+                override fun onPlayerError(
+                    error: androidx.media3.common.PlaybackException
+                ) {
+                    refreshStatus(controller)
+                }
+
+                override fun onMediaItemTransition(
+                    mediaItem: MediaItem?,
+                    reason: Int
+                ) {
+                    refreshStatus(controller)
+                }
+            }
+
+            controller.addListener(listener)
+            refreshStatus(controller)
+
+            onDispose {
+                controller.removeListener(listener)
             }
         }
+    }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 5.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            TextButton(
-                onClick = {
-                    if (webView.canGoBack()) webView.goBack()
-                },
-                enabled = canGoBack
-            ) {
-                Text("← Retour")
-            }
-
-            TextButton(
-                onClick = {
-                    if (webView.canGoForward()) webView.goForward()
-                },
-                enabled = canGoForward
-            ) {
-                Text("Suivant →")
-            }
-
-            TextButton(
-                onClick = { webView.reload() }
-            ) {
-                Text("↻ Actualiser")
-            }
-
-            TextButton(
-                onClick = { webView.loadUrl("https://www.google.com") }
-            ) {
-                Text("Accueil")
+    LaunchedEffect(controller) {
+        val player = controller
+        if (player != null) {
+            while (true) {
+                refreshStatus(player)
+                kotlinx.coroutines.delay(1000)
             }
         }
+    }
 
-        if (progress in 1..99) {
-            LinearProgressIndicator(
-                progress = { progress / 100f },
-                modifier = Modifier.fillMaxWidth(),
-                color = AppAccent
-            )
+    fun loadStream(url: String, autoplay: Boolean) {
+        val player = controller ?: return
+        val cleanUrl = url.trim()
+
+        if (!cleanUrl.startsWith("https://") &&
+            !cleanUrl.startsWith("http://")
+        ) return
+
+        val path = cleanUrl.substringBefore("?").lowercase()
+        val mime = when {
+            path.endsWith(".m3u8") -> MimeTypes.APPLICATION_M3U8
+            path.endsWith(".mpd") -> MimeTypes.APPLICATION_MPD
+            else -> null
         }
 
+        val builder = MediaItem.Builder().setUri(Uri.parse(cleanUrl))
+        if (mime != null) builder.setMimeType(mime)
+
+        player.setMediaItem(builder.build())
+        player.prepare()
+        player.playWhenReady = autoplay
+        if (autoplay) player.play()
+
+        refreshStatus(player)
+    }
+
+    LaunchedEffect(initialVideo?.url, controller) {
+        val url = initialVideo?.url
+        if (controller != null && !url.isNullOrBlank()) {
+            address = url
+            loadStream(url, settings.autoplay)
+            onVideoConsumed()
+        }
+    }
+
+    val diagnostics = remember(playerStatus, controller) {
+        if (controller != null) {
+            StreamDiagnosticsReader.read(controller)
+        } else {
+            com.aptv.app.player.StreamDiagnostics()
+        }
+    }
+
+    if (pipMode) {
         AndroidView(
-            factory = { webView },
             modifier = Modifier
                 .fillMaxSize()
-                .weight(1f)
-        )
-    }
-}
-
-@Composable
-private fun PlayerScreen() {
-    val context = LocalContext.current
-
-    var mediaUrl by remember { mutableStateOf("") }
-    var status by remember {
-        mutableStateOf("En attente d'une adresse vidéo.")
-    }
-
-    var isPlaying by remember { mutableStateOf(false) }
-
-    val player = remember {
-        ExoPlayer.Builder(context).build()
-    }
-
-    DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                status = when (playbackState) {
-                    Player.STATE_BUFFERING -> "Chargement du flux vidéo..."
-                    Player.STATE_READY -> "Flux prêt."
-                    Player.STATE_ENDED -> "Lecture terminée."
-                    Player.STATE_IDLE -> "En attente d'une vidéo."
-                    else -> status
+                .background(Color.Black),
+            factory = { viewContext ->
+                PlayerView(viewContext).apply {
+                    player = controller
+                    useController = false
+                    keepScreenOn = true
                 }
+            },
+            update = {
+                it.player = controller
+                it.useController = false
+                it.keepScreenOn = true
             }
-
-            override fun onIsPlayingChanged(playing: Boolean) {
-                isPlaying = playing
-            }
-
-            override fun onPlayerError(error: PlaybackException) {
-                status = "Erreur de lecture : ${error.errorCodeName}"
-                isPlaying = false
-            }
-        }
-
-        player.addListener(listener)
-
-        onDispose {
-            player.removeListener(listener)
-            player.release()
-        }
-    }
-
+        )
+    } else {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .background(AppBackground)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         Text(
             "LECTEUR MULTIMÉDIA",
             color = AppAccent,
-            fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = 2.sp
+            fontSize = 11.sp,
+            letterSpacing = 1.5.sp
         )
-
-        Text(
-            "Votre lecteur vidéo",
-            fontSize = 24.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
-
-        Text(
-            "Lisez vos flux et fichiers vidéo compatibles.",
-            color = AppMuted,
-            fontSize = 13.sp
-        )
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(17.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = Color.Black
-            )
-        ) {
-            AndroidView(
-                factory = { ctx ->
-                    PlayerView(ctx).apply {
-                        this.player = player
-                        useController = true
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(225.dp)
-            )
-        }
 
         OutlinedTextField(
-            value = mediaUrl,
-            onValueChange = { mediaUrl = it },
+            value = address,
+            onValueChange = { address = it },
             modifier = Modifier.fillMaxWidth(),
             label = { Text("Adresse du flux vidéo") },
-            placeholder = {
-                Text("https://exemple.com/video.m3u8")
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp)
+            placeholder = { Text("https://exemple.com/video.m3u8") },
+            singleLine = true
         )
 
         Button(
-            onClick = {
-                val url = mediaUrl.trim()
+            onClick = { loadStream(address, true) },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            enabled = controller != null &&
+                (address.startsWith("https://") ||
+                 address.startsWith("http://"))
+        ) {
+            Text("▶  LANCER LA LECTURE", fontWeight = FontWeight.Bold)
+        }
 
-                if (
-                    url.startsWith("https://") ||
-                    url.startsWith("http://")
-                ) {
-                    try {
-                        player.setMediaItem(
-                            MediaItem.fromUri(url)
-                        )
-                        player.prepare()
-                        player.play()
-                        status = "Préparation de la lecture..."
-                    } catch (error: Exception) {
-                        status = "Impossible de lire cette adresse."
-                    }
-                } else {
-                    status = "Adresse invalide. Utilisez HTTP ou HTTPS."
+        AndroidView(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .background(Color.Black, RoundedCornerShape(12.dp)),
+            factory = { viewContext ->
+                PlayerView(viewContext).apply {
+                    player = controller
+                    useController = true
+                    keepScreenOn = settings.keepScreenOn
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Text(
-                "▶  LANCER LA LECTURE",
-                fontWeight = FontWeight.Bold
-            )
+            update = {
+                it.player = controller
+                it.keepScreenOn = settings.keepScreenOn
+            }
+        )
+
+        if (controller == null) {
+            Text("Connexion au moteur multimédia…", color = AppMuted)
         }
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             OutlinedButton(
                 onClick = {
-                    if (player.isPlaying) {
-                        player.pause()
-                    } else {
-                        player.play()
-                    }
+                    val player = controller ?: return@OutlinedButton
+                    if (player.isPlaying) player.pause() else player.play()
                 },
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(12.dp)
+                enabled = controller != null
             ) {
-                Text(if (isPlaying) "Pause" else "Reprendre")
+                Text(if (playerStatus.isPlaying) "Pause" else "Reprendre")
             }
 
             OutlinedButton(
-                onClick = {
-                    player.stop()
-                    status = "Lecture arrêtée."
-                    isPlaying = false
-                },
+                onClick = { controller?.stop() },
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(12.dp)
+                enabled = controller != null
             ) {
                 Text("Arrêter")
             }
         }
 
         Surface(
-            modifier = Modifier.fillMaxWidth(),
             color = AppSurface,
-            shape = RoundedCornerShape(13.dp)
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier.padding(15.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 Text(
-                    "ÉTAT DU LECTEUR",
+                    "VITESSE DE LECTURE",
+                    color = AppAccent,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 10.sp
+                )
+
+                Text(
+                    "${"%.2f".format(speed)}×",
+                    color = AppText,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Slider(
+                    value = speed,
+                    onValueChange = {
+                        speed = it
+                        controller?.setPlaybackParameters(PlaybackParameters(it))
+                    },
+                    valueRange = 0.25f..3f,
+                    enabled = controller != null
+                )
+
+                Text(
+                    "PROFIL : ${settings.profile.name}",
+                    color = AppMuted,
+                    fontSize = 11.sp
+                )
+            }
+        }
+
+        Surface(
+            color = AppSurface,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(15.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    "DIAGNOSTICS DU FLUX",
                     color = AppAccent,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp
                 )
 
-                Text(
-                    status,
-                    color = AppText,
-                    fontSize = 13.sp
-                )
+                DiagnosticLine("État", diagnostics.playbackState)
+                DiagnosticLine("Résolution", diagnostics.resolution)
+                DiagnosticLine("Débit vidéo", diagnostics.bitrate)
+                DiagnosticLine("Codec vidéo", diagnostics.videoCodec)
+                DiagnosticLine("Codec audio", diagnostics.audioCodec)
+                DiagnosticLine("Tampon", "${diagnostics.bufferPercent} %")
+                DiagnosticLine("Position", "${diagnostics.positionSeconds} s")
+                DiagnosticLine("Durée", "${diagnostics.durationSeconds} s")
 
-                Text(
-                    "Compatibilité prévue : HLS, DASH et fichiers vidéo pris en charge par Media3.",
-                    color = AppMuted,
-                    fontSize = 11.sp,
-                    lineHeight = 17.sp
-                )
+                if (playerStatus.error != null) {
+                    Text(
+                        playerStatus.error!!,
+                        color = Color(0xFFFF8A80),
+                        fontSize = 12.sp
+                    )
+                }
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Text(
+            "La compatibilité dépend du format, du serveur et des éventuelles protections du flux.",
+            color = AppMuted,
+            fontSize = 11.sp,
+            lineHeight = 17.sp
+        )
+    }
+}
+    }
+
+@Composable
+private fun DiagnosticLine(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, color = AppMuted, fontSize = 12.sp)
+        Text(value, color = AppText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun SettingsScreen() {
+    val context = LocalContext.current
+    var settings by remember {
+        mutableStateOf(SettingsRepository.load(context))
+    }
+
+    fun update(value: APTVSettings) {
+        settings = value
+        SettingsRepository.save(context, value)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(15.dp)
+    ) {
+        Text(
+            "RÉGLAGES APTV",
+            color = AppAccent,
+            fontWeight = FontWeight.Bold,
+            fontSize = 12.sp,
+            letterSpacing = 1.5.sp
+        )
+
+        Surface(
+            color = AppSurface,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(15.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("Profil de lecture", fontWeight = FontWeight.Bold)
+
+                PlaybackProfile.values().forEach { profile ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = settings.profile == profile,
+                            onClick = { update(settings.copy(profile = profile)) }
+                        )
+                        Column {
+                            Text(profile.name)
+                            Text(
+                                when (profile) {
+                                    PlaybackProfile.STABLE -> "Tampon équilibré pour une lecture régulière."
+                                    PlaybackProfile.DIRECT -> "Démarrage plus rapide, réseau stable recommandé."
+                                    PlaybackProfile.ECONOMY -> "Tampon plus important pour les connexions irrégulières."
+                                },
+                                color = AppMuted,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Surface(
+            color = AppSurface,
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(15.dp)) {
+                SettingSwitch(
+                    "Lecture automatique",
+                    "Démarrer automatiquement les vidéos ouvertes.",
+                    settings.autoplay
+                ) { update(settings.copy(autoplay = it)) }
+
+                HorizontalDivider(color = AppSurface2)
+
+                SettingSwitch(
+                    "Enregistrer l'historique",
+                    "Conserver les pages visitées.",
+                    settings.saveHistory
+                ) { update(settings.copy(saveHistory = it)) }
+
+                HorizontalDivider(color = AppSurface2)
+
+                SettingSwitch(
+                    "Accélération matérielle",
+                    "Autoriser l'accélération vidéo prise en charge par Android.",
+                    settings.hardwareAcceleration
+                ) { update(settings.copy(hardwareAcceleration = it)) }
+
+                HorizontalDivider(color = AppSurface2)
+
+                SettingSwitch(
+                    "Garder l'écran allumé",
+                    "Empêcher la mise en veille pendant la lecture.",
+                    settings.keepScreenOn
+                ) { update(settings.copy(keepScreenOn = it)) }
+            }
+        }
+
+        Text(
+            "Les réglages sont enregistrés sur cet appareil.",
+            color = AppMuted,
+            fontSize = 11.sp
+        )
+    }
+}
+
+@Composable
+private fun SettingSwitch(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.Medium)
+            Text(
+                description,
+                color = AppMuted,
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+        }
+
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange
+        )
     }
 }

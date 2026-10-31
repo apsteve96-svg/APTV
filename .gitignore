@@ -4,3 +4,17 @@ local.properties
 *.iml
 .idea/
 .DS_Store
+
+# Local APKs and build outputs
+releases/
+*.apk
+*.aab
+.gradle/
+build/
+**/build/
+
+# Sauvegardes et scripts locaux
+backup/
+fix_pip.py
+patch_aptv.py
+patch_pip.py
