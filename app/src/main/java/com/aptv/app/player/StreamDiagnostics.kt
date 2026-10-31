@@ -1,5 +1,6 @@
 package com.aptv.app.player
 
+import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.Player
 
@@ -17,8 +18,26 @@ data class StreamDiagnostics(
 object StreamDiagnosticsReader {
 
     fun read(player: Player): StreamDiagnostics {
-        val videoFormat = player.videoFormat
-        val audioFormat = player.audioFormat
+
+        val groups = player.currentTracks.groups
+
+        fun selectedFormat(trackType: Int): Format? {
+            val group = groups.firstOrNull {
+                it.type == trackType &&
+                (0 until it.length).any { index ->
+                    it.isTrackSelected(index)
+                }
+            } ?: return null
+
+            val selectedIndex = (0 until group.length)
+                .firstOrNull { group.isTrackSelected(it) }
+                ?: return null
+
+            return group.getTrackFormat(selectedIndex)
+        }
+
+        val videoFormat = selectedFormat(C.TRACK_TYPE_VIDEO)
+        val audioFormat = selectedFormat(C.TRACK_TYPE_AUDIO)
 
         return StreamDiagnostics(
             resolution = videoFormat?.let {
@@ -47,8 +66,9 @@ object StreamDiagnosticsReader {
 
             bufferPercent = player.bufferedPercentage.coerceIn(0, 100),
 
-            durationSeconds = (player.duration
-                .takeIf { it > 0 } ?: 0L) / 1000L,
+            durationSeconds = player.duration
+                .takeIf { it > 0 }
+                ?.div(1000L) ?: 0L,
 
             positionSeconds = player.currentPosition
                 .coerceAtLeast(0L) / 1000L
