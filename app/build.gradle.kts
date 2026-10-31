@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.aptv.app"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.aptv.app"
