@@ -65,37 +65,8 @@ class PlayerEngine(
 
     private fun createLoadControl(
         profile: PlaybackProfile
-    ): DefaultLoadControl {
-        val values = when (profile) {
-            PlaybackProfile.STABLE -> Triple(
-                20_000,
-                60_000,
-                2_500
-            )
+    ): DefaultLoadControl = BufferProfiles.createLoadControl(profile)
 
-            PlaybackProfile.DIRECT -> Triple(
-                5_000,
-                15_000,
-                1_000
-            )
-
-            PlaybackProfile.ECONOMY -> Triple(
-                30_000,
-                90_000,
-                5_000
-            )
-        }
-
-        return DefaultLoadControl.Builder()
-            .setBufferDurationsMs(
-                values.first,
-                values.second,
-                values.third,
-                5_000
-            )
-            .setPrioritizeTimeOverSizeThresholds(true)
-            .build()
-    }
 
     fun load(url: String, autoplay: Boolean = true) {
         val cleanUrl = url.trim()
