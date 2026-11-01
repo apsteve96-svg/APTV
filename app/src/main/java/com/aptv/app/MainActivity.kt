@@ -476,6 +476,10 @@ private fun PlayerScreen(
     var speed by remember { mutableFloatStateOf(1f) }
 
     fun refreshStatus(player: Player) {
+        if (player.playbackState == Player.STATE_READY) {
+            com.aptv.app.player.DiagnosticsExport.markReady()
+        }
+        com.aptv.app.player.ResumeStore.track(context, player)
         playerStatus = PlayerStatus(
             state = when (player.playbackState) {
                 Player.STATE_IDLE -> "IDLE"
@@ -553,7 +557,7 @@ private fun PlayerScreen(
             else -> null
         }
 
-        val builder = MediaItem.Builder().setUri(Uri.parse(cleanUrl))
+        val builder = MediaItem.Builder().setUri(Uri.parse(cleanUrl)).setMediaId(cleanUrl)
         if (mime != null) builder.setMimeType(mime)
         if (mime != null &&
             SettingsRepository.load(context).profile ==
@@ -567,7 +571,11 @@ private fun PlayerScreen(
         }
 
         com.aptv.app.player.StreamContext.activate(cleanUrl)
-        player.setMediaItem(builder.build())
+        com.aptv.app.player.DiagnosticsExport.markLoad()
+        player.setMediaItem(
+            builder.build(),
+            com.aptv.app.player.ResumeStore.get(context, cleanUrl)
+        )
         if (settings.saveHistory) {
             com.aptv.app.data.VideoHistory.add(context, cleanUrl)
         }
@@ -747,6 +755,22 @@ private fun PlayerScreen(
                 DiagnosticLine("Tampon", "${diagnostics.bufferPercent} %")
                 DiagnosticLine("Position", "${diagnostics.positionSeconds} s")
                 DiagnosticLine("Durée", "${diagnostics.durationSeconds} s")
+
+                Button(
+                    onClick = {
+                        com.aptv.app.player.DiagnosticsExport.copy(
+                            context,
+                            com.aptv.app.player.DiagnosticsExport.build(
+                                controller,
+                                diagnostics,
+                                playerStatus.error,
+                                profileLabel(settings.profile)
+                            )
+                        )
+                    }
+                ) {
+                    Text("Copier le diagnostic")
+                }
 
                 if (playerStatus.error != null) {
                     Text(
