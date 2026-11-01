@@ -1,0 +1,369 @@
+package com.aptv.app.ui
+
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aptv.app.data.AppRepository
+import com.aptv.app.player.BufferProfiles
+import com.aptv.app.settings.APTVSettings
+import com.aptv.app.settings.PlaybackProfile
+import com.aptv.app.settings.SettingsRepository
+import com.aptv.app.settings.profileDescription
+import com.aptv.app.settings.profileLabel
+
+private enum class SettingsCategory(val label: String) {
+    PLAYBACK("Lecture"),
+    BUFFER("Buffer & Réseau"),
+    BROWSER("Navigateur"),
+    APP("Application")
+}
+
+@Composable
+fun AptvSettings() {
+    val context = LocalContext.current
+    var settings by remember { mutableStateOf(SettingsRepository.load(context)) }
+    var category by remember { mutableStateOf(SettingsCategory.PLAYBACK) }
+
+    val update: (APTVSettings) -> Unit = { value ->
+        settings = value
+        SettingsRepository.save(context, value)
+    }
+
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+
+    if (wide) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(AptvColors.Background)
+        ) {
+            Column(
+                modifier = Modifier
+                    .width(230.dp)
+                    .fillMaxHeight()
+                    .background(AptvColors.BackgroundAlt)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "Paramètres",
+                    color = AptvColors.TextMain,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(bottom = 10.dp)
+                )
+                SettingsCategory.values().forEach { item ->
+                    CategoryItem(
+                        label = item.label,
+                        selected = item == category,
+                        modifier = Modifier.fillMaxWidth()
+                    ) { category = item }
+                }
+            }
+            SettingsContent(
+                category = category,
+                settings = settings,
+                update = update,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(AptvColors.Background)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(AptvColors.BackgroundAlt)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                SettingsCategory.values().forEach { item ->
+                    CategoryItem(
+                        label = item.label,
+                        selected = item == category,
+                        modifier = Modifier
+                    ) { category = item }
+                }
+            }
+            SettingsContent(
+                category = category,
+                settings = settings,
+                update = update,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            )
+        }
+    }
+}
+
+private fun seconds(ms: Int): String = "%.1f s".format(ms / 1000.0)
+
+@Composable
+private fun SettingsContent(
+    category: SettingsCategory,
+    settings: APTVSettings,
+    update: (APTVSettings) -> Unit,
+    modifier: Modifier
+) {
+    val context = LocalContext.current
+    var historyCleared by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = modifier
+            .verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = category.label,
+            color = AptvColors.TextMain,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        when (category) {
+            SettingsCategory.PLAYBACK -> {
+                InfoLine("Profil actif", profileLabel(settings.profile))
+                SwitchRow(
+                    title = "Lecture automatique",
+                    description = "Démarrer automatiquement les vidéos ouvertes.",
+                    checked = settings.autoplay
+                ) { update(settings.copy(autoplay = it)) }
+                SwitchRow(
+                    title = "Garder l'écran allumé",
+                    description = "Empêcher la mise en veille pendant la lecture.",
+                    checked = settings.keepScreenOn
+                ) { update(settings.copy(keepScreenOn = it)) }
+                Note("La qualité vidéo se choisit dans le lecteur (bouton Qualité), parmi les résolutions réellement proposées par le flux.")
+            }
+
+            SettingsCategory.BUFFER -> {
+                PlaybackProfile.values().forEach { profile ->
+                    ChoiceRow(
+                        selected = settings.profile == profile,
+                        title = profileLabel(profile),
+                        description = profileDescription(profile)
+                    ) { update(settings.copy(profile = profile)) }
+                }
+                val config = remember(settings.profile) {
+                    BufferProfiles.configFor(settings.profile, context)
+                }
+                InfoLine("Buffer minimal", seconds(config.minBufferMs))
+                InfoLine("Buffer maximal", seconds(config.maxBufferMs))
+                InfoLine("Avant démarrage", seconds(config.startPlaybackMs))
+                InfoLine("Après interruption", seconds(config.afterRebufferMs))
+                Note("Changer de profil pendant une lecture relance brièvement le lecteur à la même position.")
+            }
+
+            SettingsCategory.BROWSER -> {
+                SwitchRow(
+                    title = "Enregistrer l'historique",
+                    description = "Conserver les pages visitées et les vidéos lues.",
+                    checked = settings.saveHistory
+                ) { update(settings.copy(saveHistory = it)) }
+                Button(
+                    onClick = {
+                        AppRepository.clearHistory(context)
+                        historyCleared = true
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AptvColors.Blue,
+                        contentColor = AptvColors.TextMain
+                    )
+                ) {
+                    Text("Effacer l'historique de navigation")
+                }
+                if (historyCleared) {
+                    Note("Historique de navigation effacé.")
+                }
+                Note("Les favoris s'ajoutent avec l'étoile du navigateur.")
+            }
+
+            SettingsCategory.APP -> {
+                val version = remember {
+                    try {
+                        context.packageManager
+                            .getPackageInfo(context.packageName, 0)
+                            .versionName ?: "?"
+                    } catch (_: Exception) {
+                        "?"
+                    }
+                }
+                InfoLine("APTV — Ultimate Personal Edition", version)
+                InfoLine("Appareil", Build.MANUFACTURER + " " + Build.MODEL)
+                InfoLine("Android", Build.VERSION.RELEASE)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Note(text: String) {
+    Text(
+        text = text,
+        color = AptvColors.TextMuted,
+        fontSize = 12.sp,
+        lineHeight = 18.sp
+    )
+}
+
+@Composable
+private fun InfoLine(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(AptvColors.Card)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, color = AptvColors.TextMuted, fontSize = 13.sp)
+        Text(
+            value,
+            color = AptvColors.TextMain,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium
+        )
+    }
+}
+
+@Composable
+private fun FocusRow(
+    selected: Boolean,
+    onClick: () -> Unit,
+    content: @Composable RowScope.() -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (focused || selected) AptvColors.CardHigh else AptvColors.Card)
+            .border(
+                width = if (focused || selected) 2.dp else 0.dp,
+                color = when {
+                    focused -> AptvColors.Turquoise
+                    selected -> AptvColors.Blue
+                    else -> Color.Transparent
+                },
+                shape = shape
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content
+    )
+}
+
+@Composable
+private fun ChoiceRow(
+    selected: Boolean,
+    title: String,
+    description: String,
+    onClick: () -> Unit
+) {
+    FocusRow(selected = selected, onClick = onClick) {
+        RadioButton(selected = selected, onClick = null)
+        Column(modifier = Modifier.padding(start = 12.dp)) {
+            Text(title, color = AptvColors.TextMain, fontWeight = FontWeight.Medium)
+            Text(description, color = AptvColors.TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit
+) {
+    FocusRow(selected = false, onClick = { onChange(!checked) }) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = AptvColors.TextMain, fontWeight = FontWeight.Medium)
+            Text(description, color = AptvColors.TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
+        }
+        Switch(checked = checked, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun CategoryItem(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(
+                when {
+                    selected -> AptvColors.Blue
+                    focused -> AptvColors.CardHigh
+                    else -> Color.Transparent
+                }
+            )
+            .border(
+                width = if (focused) 2.dp else 0.dp,
+                color = if (focused) AptvColors.Turquoise else Color.Transparent,
+                shape = shape
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 11.dp)
+    ) {
+        Text(
+            text = label,
+            color = if (selected) AptvColors.TextMain else AptvColors.TextMuted,
+            fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+        )
+    }
+}

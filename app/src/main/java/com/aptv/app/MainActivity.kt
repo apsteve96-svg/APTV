@@ -40,6 +40,7 @@ import androidx.media3.ui.PlayerView
 import com.aptv.app.browser.BrowserScreen
 import com.aptv.app.ui.AptvTopBar
 import com.aptv.app.ui.AptvHome
+import com.aptv.app.ui.AptvSettings
 import com.aptv.app.ui.AptvVideoSurface
 import com.aptv.app.browser.DetectedVideo
 import com.aptv.app.player.PlayerStatus
@@ -274,7 +275,7 @@ private fun APTVApp() {
                     pipMode = pipMode
                 )
 
-                AppPage.SETTINGS -> SettingsScreen()
+                AppPage.SETTINGS -> AptvSettings()
             }
         }
     }

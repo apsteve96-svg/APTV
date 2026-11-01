@@ -1,5 +1,9 @@
 package com.aptv.app.browser
 
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -259,7 +263,7 @@ fun BrowserScreen(
                         vertical = 8.dp
                     )
                 ) {
-                    Text("ALLER", fontWeight = FontWeight.Bold)
+                    Text("Ouvrir", fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -519,10 +523,21 @@ private fun BrowserTool(
     enabled: Boolean,
     onClick: () -> Unit
 ) {
-    TextButton(
-        onClick = onClick,
-        enabled = enabled,
-        contentPadding = PaddingValues(horizontal = 8.dp)
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(12.dp)
+    androidx.compose.foundation.layout.Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (focused) Color(0xFF1B2A47) else Color.Transparent)
+            .border(
+                width = if (focused) 2.dp else 0.dp,
+                color = if (focused) Color(0xFF19D4C5) else Color.Transparent,
+                shape = shape
+            )
+            .onFocusChanged { focused = it.isFocused }
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             symbol,
@@ -532,4 +547,3 @@ private fun BrowserTool(
         )
     }
 }
-
