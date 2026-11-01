@@ -40,6 +40,7 @@ import androidx.media3.ui.PlayerView
 import com.aptv.app.browser.BrowserScreen
 import com.aptv.app.ui.AptvTopBar
 import com.aptv.app.ui.AptvHome
+import com.aptv.app.ui.AptvVideoSurface
 import com.aptv.app.browser.DetectedVideo
 import com.aptv.app.player.PlayerStatus
 import com.aptv.app.player.StreamDiagnosticsReader
@@ -634,22 +635,9 @@ private fun PlayerScreen(
             Text("▶  LANCER LA LECTURE", fontWeight = FontWeight.Bold)
         }
 
-        AndroidView(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 9f)
-                .background(Color.Black, RoundedCornerShape(12.dp)),
-            factory = { viewContext ->
-                PlayerView(viewContext).apply {
-                    player = controller
-                    useController = true
-                    keepScreenOn = settings.keepScreenOn
-                }
-            },
-            update = {
-                it.player = controller
-                it.keepScreenOn = settings.keepScreenOn
-            }
+        AptvVideoSurface(
+            controller = controller,
+            keepScreenOn = settings.keepScreenOn
         )
 
         if (controller == null) {

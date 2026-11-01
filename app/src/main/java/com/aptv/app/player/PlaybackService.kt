@@ -23,6 +23,8 @@ class PlaybackService : MediaSessionService() {
 
         exoPlayer = ExoPlayer.Builder(this)
             .setLoadControl(loadControl)
+            .setSeekBackIncrementMs(10_000)
+            .setSeekForwardIncrementMs(10_000)
             .build()
 
         exoPlayer.setAudioAttributes(
