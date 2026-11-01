@@ -3,18 +3,41 @@ package com.aptv.app.settings
 import android.content.Context
 
 enum class PlaybackProfile {
+    AUTO,
     STABLE,
-    DIRECT,
+    FAST_START,
+    LOW_LATENCY,
     ECONOMY
 }
 
 data class APTVSettings(
-    val profile: PlaybackProfile = PlaybackProfile.STABLE,
+    val profile: PlaybackProfile = PlaybackProfile.AUTO,
     val autoplay: Boolean = false,
     val saveHistory: Boolean = true,
     val hardwareAcceleration: Boolean = true,
     val keepScreenOn: Boolean = true
 )
+
+fun profileLabel(profile: PlaybackProfile): String = when (profile) {
+    PlaybackProfile.AUTO -> "Auto (recommandé)"
+    PlaybackProfile.STABLE -> "Stable Buffer"
+    PlaybackProfile.FAST_START -> "Fast Start"
+    PlaybackProfile.LOW_LATENCY -> "Low Latency"
+    PlaybackProfile.ECONOMY -> "Économie"
+}
+
+fun profileDescription(profile: PlaybackProfile): String = when (profile) {
+    PlaybackProfile.AUTO ->
+        "Choisit au démarrage selon la mémoire de l'appareil et le débit estimé par Android."
+    PlaybackProfile.STABLE ->
+        "Grande réserve de données pour réduire les interruptions."
+    PlaybackProfile.FAST_START ->
+        "Démarrage rapide, réseau stable recommandé."
+    PlaybackProfile.LOW_LATENCY ->
+        "Délai réduit sur les flux en direct compatibles, plus sensible aux coupures."
+    PlaybackProfile.ECONOMY ->
+        "Tampon léger pour les appareils modestes."
+}
 
 object SettingsRepository {
 
@@ -23,12 +46,15 @@ object SettingsRepository {
     fun load(context: Context): APTVSettings {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-        val profile = try {
-            PlaybackProfile.valueOf(
-                prefs.getString("profile", "STABLE") ?: "STABLE"
-            )
-        } catch (_: Exception) {
-            PlaybackProfile.STABLE
+        val raw = prefs.getString("profile", "AUTO") ?: "AUTO"
+        val profile = if (raw == "DIRECT") {
+            PlaybackProfile.FAST_START
+        } else {
+            try {
+                PlaybackProfile.valueOf(raw)
+            } catch (_: Exception) {
+                PlaybackProfile.AUTO
+            }
         }
 
         return APTVSettings(

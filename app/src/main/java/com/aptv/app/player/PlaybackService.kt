@@ -1,8 +1,9 @@
 package com.aptv.app.player
 
+import android.content.Intent
+import android.content.SharedPreferences
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -11,32 +12,65 @@ import com.aptv.app.settings.SettingsRepository
 
 class PlaybackService : MediaSessionService() {
 
-    private lateinit var exoPlayer: ExoPlayer
+    private var exoPlayer: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
+    private var currentProfile: PlaybackProfile? = null
 
-    override fun onCreate() {
-        super.onCreate()
+    private val prefsListener =
+        SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "profile") applyProfileIfChanged()
+        }
 
-        val profile = SettingsRepository.load(this).profile
-
-        val loadControl = BufferProfiles.createLoadControl(profile)
-
-        exoPlayer = ExoPlayer.Builder(this)
-            .setLoadControl(loadControl)
+    private fun buildPlayer(profile: PlaybackProfile): ExoPlayer {
+        val player = ExoPlayer.Builder(this)
+            .setLoadControl(BufferProfiles.createLoadControl(profile, this))
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
             .build()
 
-        exoPlayer.setAudioAttributes(
+        player.setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
                 .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                 .build(),
             true
         )
+        return player
+    }
 
-        mediaSession = MediaSession.Builder(this, exoPlayer)
-            .build()
+    override fun onCreate() {
+        super.onCreate()
+
+        val profile = SettingsRepository.load(this).profile
+        val player = buildPlayer(profile)
+        exoPlayer = player
+        currentProfile = profile
+        mediaSession = MediaSession.Builder(this, player).build()
+
+        getSharedPreferences("aptv_settings", MODE_PRIVATE)
+            .registerOnSharedPreferenceChangeListener(prefsListener)
+    }
+
+    private fun applyProfileIfChanged() {
+        val newProfile = SettingsRepository.load(this).profile
+        if (newProfile == currentProfile) return
+        val old = exoPlayer ?: return
+
+        val item = old.currentMediaItem
+        val position = old.currentPosition.coerceAtLeast(0L)
+        val wasPlaying = old.playWhenReady
+
+        val newPlayer = buildPlayer(newProfile)
+        if (item != null) {
+            newPlayer.setMediaItem(item, position)
+            newPlayer.prepare()
+            newPlayer.playWhenReady = wasPlaying
+        }
+
+        mediaSession?.player = newPlayer
+        exoPlayer = newPlayer
+        currentProfile = newProfile
+        old.release()
     }
 
     override fun onGetSession(
@@ -45,19 +79,21 @@ class PlaybackService : MediaSessionService() {
         return mediaSession
     }
 
-    override fun onTaskRemoved(rootIntent: android.content.Intent?) {
-        if (!exoPlayer.isPlaying) {
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        if (exoPlayer?.isPlaying != true) {
             stopSelf()
         }
     }
 
     override fun onDestroy() {
+        getSharedPreferences("aptv_settings", MODE_PRIVATE)
+            .unregisterOnSharedPreferenceChangeListener(prefsListener)
+
         mediaSession?.release()
         mediaSession = null
 
-        if (::exoPlayer.isInitialized) {
-            exoPlayer.release()
-        }
+        exoPlayer?.release()
+        exoPlayer = null
 
         super.onDestroy()
     }

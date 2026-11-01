@@ -47,6 +47,8 @@ import com.aptv.app.player.StreamDiagnosticsReader
 import com.aptv.app.settings.APTVSettings
 import com.aptv.app.settings.PlaybackProfile
 import com.aptv.app.settings.SettingsRepository
+import com.aptv.app.settings.profileDescription
+import com.aptv.app.settings.profileLabel
 
 private val AppBackground = Color(0xFF070B16)
 private val AppSurface = Color(0xFF121D32)
@@ -552,6 +554,16 @@ private fun PlayerScreen(
 
         val builder = MediaItem.Builder().setUri(Uri.parse(cleanUrl))
         if (mime != null) builder.setMimeType(mime)
+        if (mime != null &&
+            SettingsRepository.load(context).profile ==
+            com.aptv.app.settings.PlaybackProfile.LOW_LATENCY
+        ) {
+            builder.setLiveConfiguration(
+                MediaItem.LiveConfiguration.Builder()
+                    .setTargetOffsetMs(3_000)
+                    .build()
+            )
+        }
 
         player.setMediaItem(builder.build())
         if (settings.saveHistory) {
@@ -701,7 +713,7 @@ private fun PlayerScreen(
                 )
 
                 Text(
-                    "PROFIL : ${settings.profile.name}",
+                    "PROFIL : ${profileLabel(settings.profile)}",
                     color = AppMuted,
                     fontSize = 11.sp
                 )
@@ -813,13 +825,9 @@ private fun SettingsScreen() {
                             onClick = { update(settings.copy(profile = profile)) }
                         )
                         Column {
-                            Text(profile.name)
+                            Text(profileLabel(profile))
                             Text(
-                                when (profile) {
-                                    PlaybackProfile.STABLE -> "Tampon équilibré pour une lecture régulière."
-                                    PlaybackProfile.DIRECT -> "Démarrage plus rapide, réseau stable recommandé."
-                                    PlaybackProfile.ECONOMY -> "Tampon plus important pour les connexions irrégulières."
-                                },
+                                profileDescription(profile),
                                 color = AppMuted,
                                 fontSize = 11.sp
                             )
