@@ -192,6 +192,11 @@ private fun APTVApp() {
 
     var selectedVideo by remember { mutableStateOf<DetectedVideo?>(null) }
 
+    var browserStarted by remember { mutableStateOf(false) }
+    LaunchedEffect(page) {
+        if (page == AppPage.BROWSER) browserStarted = true
+    }
+
     Scaffold(
         containerColor = AppBackground,
         topBar = {
@@ -294,19 +299,32 @@ private fun APTVApp() {
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            when (page) {
+            if (browserStarted) {
+                    Box(
+                        modifier = if (page == AppPage.BROWSER) {
+                            Modifier.fillMaxSize()
+                        } else {
+                            Modifier.size(0.dp)
+                        }
+                    ) {
+                        BrowserScreen(
+                            active = page == AppPage.BROWSER,
+                            onOpenVideo = { video ->
+                                selectedVideo = video
+                                page = AppPage.PLAYER
+                            }
+                        )
+                    }
+                }
+
+                when (page) {
                 AppPage.HOME -> HomeScreen(
                     openBrowser = { page = AppPage.BROWSER },
                     openPlayer = { page = AppPage.PLAYER },
                     openSettings = { page = AppPage.SETTINGS }
                 )
 
-                AppPage.BROWSER -> BrowserScreen(
-                    onOpenVideo = { video ->
-                        selectedVideo = video
-                        page = AppPage.PLAYER
-                    }
-                )
+                AppPage.BROWSER -> Unit
 
                 AppPage.PLAYER -> PlayerScreen(
                     initialVideo = selectedVideo,

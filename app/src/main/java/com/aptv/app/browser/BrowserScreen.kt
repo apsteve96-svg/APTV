@@ -39,6 +39,7 @@ private enum class BrowserLibrary {
 
 @Composable
 fun BrowserScreen(
+    active: Boolean = true,
     onOpenVideo: (DetectedVideo) -> Unit
 ) {
     val context = LocalContext.current
@@ -127,7 +128,7 @@ fun BrowserScreen(
     }
 
     BackHandler(
-        enabled = canBack && !showLibrary
+        enabled = active && canBack && !showLibrary
     ) {
         engine.goBack()
     }
