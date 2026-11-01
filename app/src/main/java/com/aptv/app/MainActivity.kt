@@ -39,6 +39,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.PlayerView
 import com.aptv.app.browser.BrowserScreen
 import com.aptv.app.ui.AptvTopBar
+import com.aptv.app.ui.AptvHome
 import com.aptv.app.browser.DetectedVideo
 import com.aptv.app.player.PlayerStatus
 import com.aptv.app.player.StreamDiagnosticsReader
@@ -192,6 +193,7 @@ private fun APTVApp() {
     var selectedVideo by remember { mutableStateOf<DetectedVideo?>(null) }
 
     var browserStarted by remember { mutableStateOf(false) }
+    var pendingUrl by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(page) {
         if (page == AppPage.BROWSER) browserStarted = true
     }
@@ -236,6 +238,8 @@ private fun APTVApp() {
                     ) {
                         BrowserScreen(
                             active = page == AppPage.BROWSER && !pipMode,
+                            pendingUrl = pendingUrl,
+                            onPendingConsumed = { pendingUrl = null },
                             onOpenVideo = { video ->
                                 selectedVideo = video
                                 page = AppPage.PLAYER
@@ -245,10 +249,17 @@ private fun APTVApp() {
                 }
 
                 when (if (pipMode) AppPage.PLAYER else page) {
-                AppPage.HOME -> HomeScreen(
-                    openBrowser = { page = AppPage.BROWSER },
-                    openPlayer = { page = AppPage.PLAYER },
-                    openSettings = { page = AppPage.SETTINGS }
+                AppPage.HOME -> AptvHome(
+                    onOpenUrl = { url ->
+                        pendingUrl = url
+                        page = AppPage.BROWSER
+                    },
+                    onResumeBrowser = { page = AppPage.BROWSER },
+                    onOpenPlayer = { page = AppPage.PLAYER },
+                    onPlayVideo = { video ->
+                        selectedVideo = video
+                        page = AppPage.PLAYER
+                    }
                 )
 
                 AppPage.BROWSER -> Unit
@@ -542,6 +553,9 @@ private fun PlayerScreen(
         if (mime != null) builder.setMimeType(mime)
 
         player.setMediaItem(builder.build())
+        if (settings.saveHistory) {
+            com.aptv.app.data.VideoHistory.add(context, cleanUrl)
+        }
         player.prepare()
         player.playWhenReady = autoplay
         if (autoplay) player.play()

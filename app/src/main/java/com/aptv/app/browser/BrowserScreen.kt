@@ -40,6 +40,8 @@ private enum class BrowserLibrary {
 @Composable
 fun BrowserScreen(
     active: Boolean = true,
+    pendingUrl: String? = null,
+    onPendingConsumed: () -> Unit = {},
     onOpenVideo: (DetectedVideo) -> Unit
 ) {
     val context = LocalContext.current
@@ -124,6 +126,14 @@ fun BrowserScreen(
     DisposableEffect(engine) {
         onDispose {
             engine.destroy()
+        }
+    }
+
+    LaunchedEffect(pendingUrl) {
+        val target = pendingUrl
+        if (!target.isNullOrBlank()) {
+            engine.search(target)
+            onPendingConsumed()
         }
     }
 
