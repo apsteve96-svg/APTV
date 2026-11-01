@@ -33,7 +33,7 @@ class BrowserEngine(
                 allowFileAccess = false
                 allowContentAccess = false
                 mixedContentMode =
-                    android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             }
 
             webChromeClient = object : WebChromeClient() {
