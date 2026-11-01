@@ -129,6 +129,12 @@ fun BrowserScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        if (pendingUrl.isNullOrBlank() && engine.currentUrl().isEmpty()) {
+            engine.loadHome(LocalHome.build(context))
+        }
+    }
+
     LaunchedEffect(pendingUrl) {
         val target = pendingUrl
         if (!target.isNullOrBlank()) {
@@ -235,7 +241,7 @@ fun BrowserScreen(
                 }
 
                 BrowserTool("⌂", true) {
-                    engine.load("https://www.google.com")
+                    engine.loadHome(LocalHome.build(context))
                 }
 
                 Spacer(Modifier.weight(1f))

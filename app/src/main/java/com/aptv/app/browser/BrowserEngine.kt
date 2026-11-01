@@ -217,6 +217,10 @@ class BrowserEngine(
         webView.reload()
     }
 
+    fun loadHome(html: String) {
+        webView.loadDataWithBaseURL("about:blank", html, "text/html", "UTF-8", null)
+    }
+
     fun canGoBack(): Boolean = webView.canGoBack()
 
     fun canGoForward(): Boolean = webView.canGoForward()
