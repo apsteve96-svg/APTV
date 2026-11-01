@@ -185,9 +185,7 @@ private fun APTVApp() {
     val pipMode = activity?.isPipMode ?: false
 
     SideEffect {
-        activity?.setPipEnabled(
-            page == AppPage.PLAYER && controllerPlaying
-        )
+        activity?.setPipEnabled(controllerPlaying)
     }
 
     var selectedVideo by remember { mutableStateOf<DetectedVideo?>(null) }
@@ -301,14 +299,14 @@ private fun APTVApp() {
         ) {
             if (browserStarted) {
                     Box(
-                        modifier = if (page == AppPage.BROWSER) {
+                        modifier = if (page == AppPage.BROWSER && !pipMode) {
                             Modifier.fillMaxSize()
                         } else {
                             Modifier.size(0.dp)
                         }
                     ) {
                         BrowserScreen(
-                            active = page == AppPage.BROWSER,
+                            active = page == AppPage.BROWSER && !pipMode,
                             onOpenVideo = { video ->
                                 selectedVideo = video
                                 page = AppPage.PLAYER
@@ -317,7 +315,7 @@ private fun APTVApp() {
                     }
                 }
 
-                when (page) {
+                when (if (pipMode) AppPage.PLAYER else page) {
                 AppPage.HOME -> HomeScreen(
                     openBrowser = { page = AppPage.BROWSER },
                     openPlayer = { page = AppPage.PLAYER },
