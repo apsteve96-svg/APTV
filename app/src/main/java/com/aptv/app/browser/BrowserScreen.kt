@@ -27,8 +27,8 @@ import com.aptv.app.data.BrowserEntry
 import com.aptv.app.settings.SettingsRepository
 
 private val BrowserBackground = Color(0xFF07121B)
-private val BrowserSurface = Color(0xFF102330)
-private val BrowserAccent = Color(0xFF00D6B2)
+private val BrowserSurface = Color(0xFF121D32)
+private val BrowserAccent = Color(0xFF1685FF)
 private val BrowserText = Color(0xFFEAF4F7)
 private val BrowserMuted = Color(0xFF91A7B2)
 

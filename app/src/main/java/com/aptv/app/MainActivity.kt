@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.PlayerView
 import com.aptv.app.browser.BrowserScreen
+import com.aptv.app.ui.AptvTopBar
 import com.aptv.app.browser.DetectedVideo
 import com.aptv.app.player.PlayerStatus
 import com.aptv.app.player.StreamDiagnosticsReader
@@ -45,12 +46,12 @@ import com.aptv.app.settings.APTVSettings
 import com.aptv.app.settings.PlaybackProfile
 import com.aptv.app.settings.SettingsRepository
 
-private val AppBackground = Color(0xFF0B1016)
-private val AppSurface = Color(0xFF151E28)
-private val AppSurface2 = Color(0xFF1D2A36)
-private val AppAccent = Color(0xFF42D6B0)
-private val AppText = Color(0xFFF2F6F8)
-private val AppMuted = Color(0xFF9BAAB7)
+private val AppBackground = Color(0xFF070B16)
+private val AppSurface = Color(0xFF121D32)
+private val AppSurface2 = Color(0xFF1B2A47)
+private val AppAccent = Color(0xFF1685FF)
+private val AppText = Color(0xFFFFFFFF)
+private val AppMuted = Color(0xFF9AA8BB)
 
 class MainActivity : ComponentActivity() {
 
@@ -106,7 +107,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(
                 colorScheme = darkColorScheme(
                     primary = AppAccent,
-                    onPrimary = Color(0xFF07130F),
+                    onPrimary = Color.White,
                     background = AppBackground,
                     surface = AppSurface,
                     onSurface = AppText,
@@ -199,98 +200,26 @@ private fun APTVApp() {
         containerColor = AppBackground,
         topBar = {
             if (!pipMode) {
-            Surface(color = AppBackground, shadowElevation = 2.dp) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .background(AppAccent, RoundedCornerShape(13.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            "A",
-                            color = Color(0xFF07130F),
-                            fontSize = 25.sp,
-                            fontWeight = FontWeight.Black
-                        )
+                AptvTopBar(
+                    items = listOf("Accueil", "Navigateur", "Lecteur", "Réglages"),
+                    selected = when (page) {
+                        AppPage.HOME -> 0
+                        AppPage.BROWSER -> 1
+                        AppPage.PLAYER -> 2
+                        AppPage.SETTINGS -> 3
+                    },
+                    onSelect = { index ->
+                        page = when (index) {
+                            0 -> AppPage.HOME
+                            1 -> AppPage.BROWSER
+                            2 -> AppPage.PLAYER
+                            else -> AppPage.SETTINGS
+                        }
                     }
-
-                    Spacer(Modifier.width(12.dp))
-
-                    Column {
-                        Text(
-                            "APTV ULTIMATE",
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 17.sp,
-                            letterSpacing = 1.sp
-                        )
-                        Text(
-                            "PERSONAL EDITION",
-                            color = AppMuted,
-                            fontSize = 9.sp,
-                            letterSpacing = 2.sp
-                        )
-                    }
-
-                    Spacer(Modifier.weight(1f))
-
-                    Surface(
-                        color = Color(0xFF18372F),
-                        shape = RoundedCornerShape(20.dp)
-                    ) {
-                        Text(
-                            "PERSONAL",
-                            color = AppAccent,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(
-                                horizontal = 10.dp,
-                                vertical = 6.dp
-                            )
-                        )
-                    }
-                }
-            }
+                )
             }
         },
-        bottomBar = {
-            if (!pipMode) {
-            NavigationBar(
-                containerColor = AppSurface,
-                contentColor = AppText
-            ) {
-                NavigationBarItem(
-                    selected = page == AppPage.HOME,
-                    onClick = { page = AppPage.HOME },
-                    icon = { Text("⌂", fontSize = 21.sp) },
-                    label = { Text("Accueil") }
-                )
-                NavigationBarItem(
-                    selected = page == AppPage.BROWSER,
-                    onClick = { page = AppPage.BROWSER },
-                    icon = { Text("◎", fontSize = 21.sp) },
-                    label = { Text("Web") }
-                )
-                NavigationBarItem(
-                    selected = page == AppPage.PLAYER,
-                    onClick = { page = AppPage.PLAYER },
-                    icon = { Text("▶", fontSize = 19.sp) },
-                    label = { Text("Lecteur") }
-                )
-                NavigationBarItem(
-                    selected = page == AppPage.SETTINGS,
-                    onClick = { page = AppPage.SETTINGS },
-                    icon = { Text("⚙", fontSize = 19.sp) },
-                    label = { Text("Réglages") }
-                )
-            }
-            }
-        }
+        bottomBar = { }
     ) { padding ->
         Box(
             modifier = Modifier
