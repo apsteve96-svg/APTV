@@ -9,7 +9,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout
@@ -35,7 +35,16 @@ jobs:
         run: |
           sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
 
+      - name: Prepare signing key
+        env:
+          APTV_KEYSTORE_B64: ${{ secrets.APTV_KEYSTORE_B64 }}
+        run: |
+          echo "$APTV_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/aptv.keystore"
+
       - name: Build APK
+        env:
+          APTV_KEYSTORE_PATH: ${{ runner.temp }}/aptv.keystore
+          APTV_KS_PASS: ${{ secrets.APTV_KS_PASS }}
         run: gradle --no-daemon :app:assembleDebug
 
       - name: Upload APK

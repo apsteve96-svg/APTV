@@ -15,6 +15,24 @@ android {
         versionName = "2.0.0"
     }
 
+    signingConfigs {
+        val ksPath = System.getenv("APTV_KEYSTORE_PATH")
+        if (ksPath != null) {
+            create("aptv") {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("APTV_KS_PASS")
+                keyAlias = "aptv"
+                keyPassword = System.getenv("APTV_KS_PASS")
+            }
+        }
+    }
+
+    buildTypes {
+        getByName("debug") {
+            signingConfigs.findByName("aptv")?.let { signingConfig = it }
+        }
+    }
+
     buildFeatures {
         compose = true
     }
