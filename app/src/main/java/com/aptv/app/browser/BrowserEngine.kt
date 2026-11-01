@@ -16,7 +16,10 @@ class BrowserEngine(
     private val onLoadingChanged: (Boolean) -> Unit = {},
     private val onNavigationChanged: (Boolean, Boolean) -> Unit = { _, _ -> }
 ) {
-    private val bridge = VideoDetectionBridge(onVideoDetected)
+    private val bridge = VideoDetectionBridge { video ->
+        com.aptv.app.player.StreamContext.remember(video.url)
+        onVideoDetected(video)
+    }
 
     val webView: WebView = createWebView(context)
 
@@ -63,6 +66,7 @@ class BrowserEngine(
                     favicon: Bitmap?
                 ) {
                     bridge.clearDetected()
+                    com.aptv.app.player.StreamContext.pageUrl = url ?: ""
                     onLoadingChanged(true)
                     onPageChanged(view?.title ?: "", url ?: "")
                     notifyNavigation(view)

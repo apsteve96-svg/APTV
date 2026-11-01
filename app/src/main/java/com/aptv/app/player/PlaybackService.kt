@@ -21,9 +21,11 @@ class PlaybackService : MediaSessionService() {
             if (key == "profile") applyProfileIfChanged()
         }
 
+    @kotlin.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun buildPlayer(profile: PlaybackProfile): ExoPlayer {
         val player = ExoPlayer.Builder(this)
             .setLoadControl(BufferProfiles.createLoadControl(profile, this))
+            .setMediaSourceFactory(StreamContext.mediaSourceFactory(this))
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
             .build()

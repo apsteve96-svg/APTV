@@ -566,6 +566,7 @@ private fun PlayerScreen(
             )
         }
 
+        com.aptv.app.player.StreamContext.activate(cleanUrl)
         player.setMediaItem(builder.build())
         if (settings.saveHistory) {
             com.aptv.app.data.VideoHistory.add(context, cleanUrl)
