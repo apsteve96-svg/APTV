@@ -60,7 +60,14 @@ class VideoDetectionBridge(
         }
 
         synchronized(detected) {
-            if (!detected.add(cleanUrl)) return
+            if (
+            lower.contains("doubleclick") ||
+            lower.contains("googlesyndication") ||
+            lower.contains("adservice") ||
+            lower.contains("/ads/")
+        ) return
+
+        if (!detected.add(dedupeKey(cleanUrl))) return
         }
 
         val candidate = DetectedVideo(
@@ -72,6 +79,23 @@ class VideoDetectionBridge(
         mainHandler.post {
             callback(candidate)
         }
+    }
+
+    private val volatileParams = setOf(
+        "token", "expires", "expire", "exp", "e", "st", "sig", "signature",
+        "hash", "hdnea", "hdntl", "policy", "key-pair-id", "t", "ts",
+        "timestamp", "_", "cb"
+    )
+
+    private fun dedupeKey(url: String): String {
+        val q = url.indexOf('?')
+        if (q < 0) return url
+        val base = url.substring(0, q)
+        val kept = url.substring(q + 1).split('&').filter { part ->
+            val name = part.substringBefore('=').lowercase(Locale.ROOT)
+            name.isNotEmpty() && name !in volatileParams && !name.startsWith("x-amz-")
+        }
+        return if (kept.isEmpty()) base else base + "?" + kept.joinToString("&")
     }
 
     fun clearDetected() {
