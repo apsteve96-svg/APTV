@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -35,8 +36,15 @@ class BrowserEngine(
                 setSupportMultipleWindows(false)
                 allowFileAccess = false
                 allowContentAccess = false
+
+                // Never load insecure HTTP subresources inside an HTTPS page.
                 mixedContentMode =
-                    android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                    android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+
+                // Safe Browsing is available from Android 8.0 (API 26).
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    safeBrowsingEnabled = true
+                }
             }
 
             webChromeClient = object : WebChromeClient() {
