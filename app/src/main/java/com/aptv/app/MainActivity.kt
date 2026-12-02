@@ -21,6 +21,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -325,55 +329,72 @@ private fun MiniPlayerOverlay(
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier
-            .padding(12.dp)
-            .width(196.dp),
-        color = AppSurface,
-        shape = RoundedCornerShape(14.dp),
-        shadowElevation = 12.dp
-    ) {
-        Column(
-            modifier = Modifier.padding(7.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            AndroidView(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f),
-                factory = { viewContext ->
-                    PlayerView(viewContext).apply {
-                        player = controller
-                        useController = false
-                        keepScreenOn = true
-                        setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        var width by remember { mutableStateOf(196.dp) }
+        var dragX by remember { mutableFloatStateOf(0f) }
+        var dragY by remember { mutableFloatStateOf(0f) }
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val maxWidthPx = constraints.maxWidth.toFloat()
+        val maxHeightPx = constraints.maxHeight.toFloat()
+        val widthPx = with(density) { width.toPx() }
+        val heightPx = with(density) { (width * 0.78f).toPx() }
+        Surface(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
+                .pointerInput(maxWidthPx, maxHeightPx, width) {
+                    detectDragGestures { change, amount ->
+                        change.consume()
+                        dragX = (dragX + amount.x).coerceIn(-(maxWidthPx - widthPx).coerceAtLeast(0f), 0f)
+                        dragY = (dragY + amount.y).coerceIn(-(maxHeightPx - heightPx).coerceAtLeast(0f), 0f)
                     }
-                },
-                update = {
-                    it.player = controller
-                    it.useController = false
-                    it.keepScreenOn = true
                 }
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                .padding(12.dp)
+                .width(width),
+            color = AppSurface,
+            shape = RoundedCornerShape(14.dp),
+            shadowElevation = 12.dp
+        ) {
+            Column(
+                modifier = Modifier.padding(7.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                TextButton(onClick = onExpand) {
-                    Text("Agrandir", color = AppText, fontSize = 12.sp)
+                AndroidView(
+                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                    factory = { viewContext ->
+                        PlayerView(viewContext).apply {
+                            player = controller
+                            useController = false
+                            keepScreenOn = true
+                            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                        }
+                    },
+                    update = {
+                        it.player = controller
+                        it.useController = false
+                        it.keepScreenOn = true
+                    }
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    TextButton(onClick = { width = (width - 24.dp).coerceAtLeast(160.dp) }) {
+                        Text("−", color = AppText, fontSize = 16.sp)
+                    }
+                    TextButton(onClick = onExpand) { Text("Agrandir", color = AppText, fontSize = 12.sp) }
+                    TextButton(onClick = onTogglePlayback) { Text(if (isPlaying) "Pause" else "Lire", color = AppAccent, fontSize = 12.sp) }
+                    TextButton(onClick = { width = (width + 24.dp).coerceAtMost(320.dp) }) {
+                        Text("+", color = AppText, fontSize = 16.sp)
+                    }
+                    TextButton(onClick = onClose) { Text("×", color = Color(0xFFFF8A80), fontSize = 16.sp) }
                 }
-                TextButton(onClick = onTogglePlayback) {
-                    Text(if (isPlaying) "Pause" else "Lire", color = AppAccent, fontSize = 12.sp)
-                }
-                TextButton(onClick = onClose) {
-                    Text("Fermer", color = Color(0xFFFF8A80), fontSize = 12.sp)
-                }
+                Text("Maintenir et glisser pour déplacer", color = AppMuted, fontSize = 9.sp)
             }
         }
     }
 }
-
 @Composable
 private fun PlayerScreen(
     initialVideo: DetectedVideo?,
