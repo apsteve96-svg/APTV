@@ -19,8 +19,12 @@ object AppRepository {
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    private fun isWebUrl(url: String): Boolean =
+        url.startsWith("https://", ignoreCase = true) ||
+            url.startsWith("http://", ignoreCase = true)
+
     fun addHistory(context: Context, title: String, url: String) {
-        if (!url.startsWith("http")) return
+        if (!isWebUrl(url)) return
 
         val entries = getHistory(context)
             .filterNot { it.url == url }
@@ -79,7 +83,7 @@ object AppRepository {
     }
 
     fun addFavorite(context: Context, title: String, url: String) {
-        if (!url.startsWith("http")) return
+        if (!isWebUrl(url)) return
 
         val entries = getFavorites(context)
             .filterNot { it.url == url }
