@@ -2,6 +2,8 @@ package com.aptv.app.settings
 
 import android.content.Context
 
+enum class VideoEnhancementMode { STANDARD, ENHANCED, AI_EXPERIMENTAL }
+
 enum class PlaybackProfile {
     AUTO,
     STABLE,
@@ -15,7 +17,8 @@ data class APTVSettings(
     val autoplay: Boolean = false,
     val saveHistory: Boolean = true,
     val hardwareAcceleration: Boolean = true,
-    val keepScreenOn: Boolean = true
+    val keepScreenOn: Boolean = true,
+    val videoEnhancementMode: VideoEnhancementMode = VideoEnhancementMode.STANDARD
 )
 
 fun profileLabel(profile: PlaybackProfile): String = when (profile) {
@@ -62,7 +65,12 @@ object SettingsRepository {
             autoplay = prefs.getBoolean("autoplay", false),
             saveHistory = prefs.getBoolean("save_history", true),
             hardwareAcceleration = prefs.getBoolean("hardware", true),
-            keepScreenOn = prefs.getBoolean("keep_screen_on", true)
+            keepScreenOn = prefs.getBoolean("keep_screen_on", true),
+            videoEnhancementMode = try {
+                VideoEnhancementMode.valueOf(prefs.getString("video_enhancement_mode", "STANDARD") ?: "STANDARD")
+            } catch (_: Exception) {
+                VideoEnhancementMode.STANDARD
+            }
         )
     }
 
@@ -74,6 +82,7 @@ object SettingsRepository {
             .putBoolean("save_history", settings.saveHistory)
             .putBoolean("hardware", settings.hardwareAcceleration)
             .putBoolean("keep_screen_on", settings.keepScreenOn)
+            .putString("video_enhancement_mode", settings.videoEnhancementMode.name)
             .apply()
     }
 }
