@@ -43,6 +43,8 @@ class PlaybackService : MediaSessionService() {
             true
         )
 
+        VideoEnhancementEngine.attach(this, player)
+
         // Retry transient network failures with bounded backoff; never loop on
         // unsupported formats, HTTP errors unrelated to connectivity, or decoder failures.
         var retryCount = 0
@@ -133,7 +135,10 @@ class PlaybackService : MediaSessionService() {
         mediaSession?.release()
         mediaSession = null
 
-        exoPlayer?.release()
+        exoPlayer?.let { player ->
+            VideoEnhancementEngine.detach(player)
+            player.release()
+        }
         exoPlayer = null
 
         super.onDestroy()
