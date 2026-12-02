@@ -1,6 +1,7 @@
 package com.aptv.app.ui
 
 import android.view.View
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -31,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,6 +51,34 @@ import androidx.media3.common.Tracks
 import androidx.media3.session.MediaController
 import androidx.media3.ui.PlayerView
 
+private data class MediaTrackOption(val label: String, val group: Tracks.Group, val index: Int)
+
+private fun readTrackOptions(player: Player, type: Int): List<MediaTrackOption> {
+    val result = mutableListOf<MediaTrackOption>()
+    player.currentTracks.groups.forEach { group ->
+        if (group.type == type) {
+            for (i in 0 until group.length) {
+                if (!group.isTrackSupported(i)) continue
+                val format = group.getTrackFormat(i)
+                val lang = format.language?.takeIf { it.isNotBlank() && it != "und" }
+                val name = format.label?.takeIf { it.isNotBlank() } ?: lang ?: "Piste " + (i + 1)
+                result.add(MediaTrackOption(name, group, i))
+            }
+        }
+    }
+    return result
+}
+
+private fun applyTrack(player: Player, type: Int, option: MediaTrackOption?, disabled: Boolean = false) {
+    val builder = player.trackSelectionParameters.buildUpon()
+        .clearOverridesOfType(type)
+        .setTrackTypeDisabled(type, disabled)
+    if (option != null) {
+        builder.setTrackTypeDisabled(type, false)
+            .setOverrideForType(TrackSelectionOverride(option.group.mediaTrackGroup, listOf(option.index)))
+    }
+    player.trackSelectionParameters = builder.build()
+}
 private data class QualityOption(
     val height: Int,
     val label: String,
@@ -105,6 +135,10 @@ fun AptvVideoSurface(
     var showQuality by remember { mutableStateOf(false) }
     var tracksVersion by remember { mutableIntStateOf(0) }
     var selectedHeight by remember { mutableStateOf<Int?>(null) }
+    var showAudio by remember { mutableStateOf(false) }
+    var showSubtitles by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val qualityPrefs = remember(context) { context.getSharedPreferences("aptv_playback", Context.MODE_PRIVATE) }
 
     DisposableEffect(controller) {
         if (controller == null) {
@@ -116,8 +150,7 @@ fun AptvVideoSurface(
                 }
 
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                    selectedHeight = null
-                    applyQuality(controller, null)
+                    tracksVersion++
                 }
             }
             controller.addListener(listener)
@@ -128,6 +161,24 @@ fun AptvVideoSurface(
 
     val options = remember(tracksVersion, controller) {
         if (controller != null) readQualityOptions(controller) else emptyList()
+    }
+    val audioOptions = remember(tracksVersion, controller) {
+        if (controller != null) readTrackOptions(controller, C.TRACK_TYPE_AUDIO) else emptyList()
+    }
+    val subtitleOptions = remember(tracksVersion, controller) {
+        if (controller != null) readTrackOptions(controller, C.TRACK_TYPE_TEXT) else emptyList()
+    }
+    androidx.compose.runtime.LaunchedEffect(tracksVersion, controller, options) {
+        val player = controller ?: return@LaunchedEffect
+        val preferred = qualityPrefs.getInt("preferred_video_height", 0)
+        val option = options.firstOrNull { it.height == preferred }
+        if (preferred > 0 && option != null) {
+            applyQuality(player, option)
+            selectedHeight = option.height
+        } else {
+            selectedHeight = null
+            applyQuality(player, null)
+        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -168,6 +219,8 @@ fun AptvVideoSurface(
                     }
                 )
             }
+            OutlinedButton(onClick = { showAudio = true }, enabled = audioOptions.isNotEmpty()) { Text("Audio") }
+            OutlinedButton(onClick = { showSubtitles = true }, enabled = subtitleOptions.isNotEmpty()) { Text("Sous-titres") }
             OutlinedButton(
                 onClick = { fullscreen = true },
                 enabled = controller != null
@@ -181,7 +234,11 @@ fun AptvVideoSurface(
         FullscreenPlayer(
             controller = controller,
             onQuality = { showQuality = true },
+            onAudio = { showAudio = true },
+            onSubtitles = { showSubtitles = true },
             qualityAvailable = options.isNotEmpty(),
+            audioAvailable = audioOptions.isNotEmpty(),
+            subtitlesAvailable = subtitleOptions.isNotEmpty(),
             onClose = { fullscreen = false }
         )
     }
@@ -193,10 +250,22 @@ fun AptvVideoSurface(
             onSelect = { option ->
                 if (controller != null) applyQuality(controller, option)
                 selectedHeight = option?.height
+                qualityPrefs.edit().putInt("preferred_video_height", option?.height ?: 0).apply()
                 showQuality = false
             },
             onDismiss = { showQuality = false }
         )
+    }
+    if (showAudio) {
+        TrackDialog("Piste audio", audioOptions, "Automatique", null,
+            onSelect = { option -> controller?.let { applyTrack(it, C.TRACK_TYPE_AUDIO, option) }; showAudio = false },
+            onDisable = null, onDismiss = { showAudio = false })
+    }
+    if (showSubtitles) {
+        TrackDialog("Sous-titres", subtitleOptions, "Automatique", "Désactivés",
+            onSelect = { option -> controller?.let { applyTrack(it, C.TRACK_TYPE_TEXT, option) }; showSubtitles = false },
+            onDisable = { controller?.let { applyTrack(it, C.TRACK_TYPE_TEXT, null, true) }; showSubtitles = false },
+            onDismiss = { showSubtitles = false })
     }
 }
 
@@ -204,7 +273,11 @@ fun AptvVideoSurface(
 private fun FullscreenPlayer(
     controller: MediaController?,
     onQuality: () -> Unit,
+    onAudio: () -> Unit,
+    onSubtitles: () -> Unit,
     qualityAvailable: Boolean,
+    audioAvailable: Boolean,
+    subtitlesAvailable: Boolean,
     onClose: () -> Unit
 ) {
     Dialog(
@@ -257,9 +330,9 @@ private fun FullscreenPlayer(
                         .padding(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (qualityAvailable) {
-                        OutlinedButton(onClick = onQuality) { Text("Qualité") }
-                    }
+                    if (qualityAvailable) OutlinedButton(onClick = onQuality) { Text("Qualité") }
+                    if (audioAvailable) OutlinedButton(onClick = onAudio) { Text("Audio") }
+                    if (subtitlesAvailable) OutlinedButton(onClick = onSubtitles) { Text("Sous-titres") }
                     OutlinedButton(onClick = onClose) { Text("Fermer") }
                 }
             }
@@ -267,6 +340,27 @@ private fun FullscreenPlayer(
     }
 }
 
+@Composable
+private fun TrackDialog(
+    title: String,
+    options: List<MediaTrackOption>,
+    automaticLabel: String,
+    disabledLabel: String?,
+    onSelect: (MediaTrackOption?) -> Unit,
+    onDisable: (() -> Unit)?,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(18.dp), color = AptvColors.Card) {
+            Column(Modifier.padding(18.dp).widthIn(min = 270.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(title, color = AptvColors.TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                QualityRow(automaticLabel, false) { onSelect(null) }
+                if (disabledLabel != null && onDisable != null) QualityRow(disabledLabel, false, onDisable)
+                options.forEach { option -> QualityRow(option.label, false) { onSelect(option) } }
+            }
+        }
+    }
+}
 @Composable
 private fun QualityDialog(
     options: List<QualityOption>,
