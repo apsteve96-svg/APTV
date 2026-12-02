@@ -40,9 +40,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aptv.app.data.AppRepository
 import com.aptv.app.player.BufferProfiles
+import com.aptv.app.player.VideoEnhancementEngine
 import com.aptv.app.settings.APTVSettings
 import com.aptv.app.settings.PlaybackProfile
 import com.aptv.app.settings.SettingsRepository
+import com.aptv.app.settings.VideoEnhancementMode
 import com.aptv.app.settings.profileDescription
 import com.aptv.app.settings.profileLabel
 
@@ -176,7 +178,35 @@ private fun SettingsContent(
                     description = "Empêcher la mise en veille pendant la lecture.",
                     checked = settings.keepScreenOn
                 ) { update(settings.copy(keepScreenOn = it)) }
-                Note("La qualité vidéo se choisit dans le lecteur (bouton Qualité), parmi les résolutions réellement proposées par le flux.")
+                Text("AMÉLIORATION DE L’IMAGE", color = AptvColors.Turquoise, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                val deviceProfile = remember { VideoEnhancementEngine.detectDevice(context) }
+                ChoiceRow(
+                    selected = settings.videoEnhancementMode == VideoEnhancementMode.STANDARD,
+                    title = "Standard",
+                    description = "Lecture matérielle normale, consommation minimale."
+                ) {
+                    val next = settings.copy(videoEnhancementMode = VideoEnhancementMode.STANDARD)
+                    update(next)
+                    VideoEnhancementEngine.apply(context, VideoEnhancementMode.STANDARD)
+                }
+                ChoiceRow(
+                    selected = settings.videoEnhancementMode == VideoEnhancementMode.ENHANCED,
+                    title = "Amélioré — GPU",
+                    description = "Correction légère de luminosité, contraste, couleurs et rééchantillonnage Lanczos."
+                ) {
+                    if (deviceProfile.supportsGpuEffects) {
+                        val next = settings.copy(videoEnhancementMode = VideoEnhancementMode.ENHANCED)
+                        update(next)
+                        if (!VideoEnhancementEngine.apply(context, VideoEnhancementMode.ENHANCED)) {
+                            val fallback = next.copy(videoEnhancementMode = VideoEnhancementMode.STANDARD)
+                            update(fallback)
+                        }
+                    }
+                }
+                InfoLine("Compatibilité GPU", if (deviceProfile.supportsGpuEffects) "Compatible" else "Limitée")
+                Note(deviceProfile.reason)
+                Note("Le mode IA reste désactivé : aucun modèle neuronal temps réel n’est encore intégré ni validé. La réduction du bruit et la netteté spatiale avancée nécessitent un traitement dédié.")
+                Note("La qualité vidéo se choisit dans le lecteur, parmi les résolutions réellement proposées par le flux.")
             }
 
             SettingsCategory.BUFFER -> {
