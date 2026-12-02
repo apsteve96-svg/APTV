@@ -1,9 +1,14 @@
 package com.aptv.app.player
 
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import java.io.IOException
 import android.content.SharedPreferences
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -37,6 +42,40 @@ class PlaybackService : MediaSessionService() {
                 .build(),
             true
         )
+
+        // Retry transient network failures with bounded backoff; never loop on
+        // unsupported formats, HTTP errors unrelated to connectivity, or decoder failures.
+        var retryCount = 0
+        val retryHandler = Handler(Looper.getMainLooper())
+        player.addListener(object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) retryCount = 0
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                val networkFailure = generateSequence(error as Throwable?) { it.cause }
+                    .any { it is IOException }
+                if (!networkFailure || retryCount >= 3) return
+
+                retryCount += 1
+                val attempt = retryCount
+                val resumePosition = player.currentPosition.coerceAtLeast(0L)
+                val resumePlayback = player.playWhenReady
+                val delayMs = when (attempt) {
+                    1 -> 1_500L
+                    2 -> 3_500L
+                    else -> 7_000L
+                }
+
+                retryHandler.postDelayed({
+                    if (exoPlayer === player && player.playbackState == Player.STATE_IDLE) {
+                        player.seekTo(resumePosition)
+                        player.prepare()
+                        player.playWhenReady = resumePlayback
+                    }
+                }, delayMs)
+            }
+        })
         return player
     }
 
