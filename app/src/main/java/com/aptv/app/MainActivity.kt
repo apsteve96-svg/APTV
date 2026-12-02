@@ -440,6 +440,7 @@ private fun PlayerScreen(
                 }
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (!isPlaying) com.aptv.app.player.ResumeStore.saveNow(context, controller)
                     refreshStatus(controller)
                 }
 
@@ -461,6 +462,7 @@ private fun PlayerScreen(
             refreshStatus(controller)
 
             onDispose {
+                com.aptv.app.player.ResumeStore.saveNow(context, controller)
                 controller.removeListener(listener)
             }
         }
