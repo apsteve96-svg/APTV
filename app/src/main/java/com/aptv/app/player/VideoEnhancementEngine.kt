@@ -3,6 +3,7 @@ package com.aptv.app.player
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
+import androidx.media3.common.Effect
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.Brightness
 import androidx.media3.effect.Contrast
@@ -19,7 +20,7 @@ import com.aptv.app.settings.VideoEnhancementMode
  * resampling stage. It is not a neural upscaler and does not claim to denoise
  * or reconstruct details that are absent from the source.
  */
-@UnstableApi
+@OptIn(UnstableApi::class)
 object VideoEnhancementEngine {
 
     private var activePlayer: ExoPlayer? = null
@@ -78,7 +79,7 @@ object VideoEnhancementEngine {
             return false
         }
 
-        val effects = when (mode) {
+        val effects: List<Effect> = when (mode) {
             VideoEnhancementMode.STANDARD -> emptyList()
             VideoEnhancementMode.ENHANCED -> listOf(
                 Brightness(0.015f),
