@@ -362,7 +362,11 @@ private fun PlayerScreen(
         }
     }
 
-    fun loadStream(url: String, autoplay: Boolean) {
+    fun loadStream(
+        url: String,
+        autoplay: Boolean,
+        detectedFormat: String? = null
+    ) {
         val player = controller ?: return
         val cleanUrl = url.trim()
 
@@ -370,10 +374,15 @@ private fun PlayerScreen(
             !cleanUrl.startsWith("http://")
         ) return
 
+        // Some providers hide the real format behind signed or extensionless URLs.
+        // Keep the format detected by the browser instead of relying only on the URL.
         val path = cleanUrl.substringBefore("?").lowercase()
+        val format = detectedFormat?.uppercase()
         val mime = when {
-            path.endsWith(".m3u8") -> MimeTypes.APPLICATION_M3U8
-            path.endsWith(".mpd") -> MimeTypes.APPLICATION_MPD
+            format == "HLS" || path.endsWith(".m3u8") ->
+                MimeTypes.APPLICATION_M3U8
+            format == "DASH" || path.endsWith(".mpd") ->
+                MimeTypes.APPLICATION_MPD
             else -> null
         }
 
@@ -410,7 +419,7 @@ private fun PlayerScreen(
         val url = initialVideo?.url
         if (controller != null && !url.isNullOrBlank()) {
             address = url
-            loadStream(url, settings.autoplay)
+            loadStream(url, settings.autoplay, initialVideo.format)
             onVideoConsumed()
         }
     }
