@@ -164,22 +164,38 @@ private fun APTVApp() {
     var controllerPlaying by remember {
         mutableStateOf(false)
     }
+    var hasMediaItem by remember {
+        mutableStateOf(false)
+    }
 
     DisposableEffect(mediaController) {
         val player = mediaController
 
         if (player == null) {
             controllerPlaying = false
+            hasMediaItem = false
             onDispose { }
         } else {
             val listener = object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     controllerPlaying = isPlaying
                 }
+
+                override fun onMediaItemTransition(
+                    mediaItem: MediaItem?,
+                    reason: Int
+                ) {
+                    hasMediaItem = mediaItem != null
+                }
+
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    hasMediaItem = player.currentMediaItem != null
+                }
             }
 
             player.addListener(listener)
             controllerPlaying = player.isPlaying
+            hasMediaItem = player.currentMediaItem != null
 
             onDispose {
                 player.removeListener(listener)
@@ -276,6 +292,83 @@ private fun APTVApp() {
                 )
 
                 AppPage.SETTINGS -> AptvSettings()
+            }
+
+            // Keep a compact in-app player mounted while the user browses other sections.
+            if (!pipMode && page != AppPage.PLAYER && hasMediaItem && mediaController != null) {
+                MiniPlayerOverlay(
+                    controller = mediaController!!,
+                    isPlaying = controllerPlaying,
+                    onExpand = { page = AppPage.PLAYER },
+                    onTogglePlayback = {
+                        if (mediaController!!.isPlaying) mediaController!!.pause()
+                        else mediaController!!.play()
+                    },
+                    onClose = {
+                        mediaController?.stop()
+                        mediaController?.clearMediaItems()
+                        hasMediaItem = false
+                    },
+                    modifier = Modifier.align(Alignment.BottomEnd)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniPlayerOverlay(
+    controller: MediaController,
+    isPlaying: Boolean,
+    onExpand: () -> Unit,
+    onTogglePlayback: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .padding(12.dp)
+            .width(196.dp),
+        color = AppSurface,
+        shape = RoundedCornerShape(14.dp),
+        shadowElevation = 12.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(7.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            AndroidView(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f),
+                factory = { viewContext ->
+                    PlayerView(viewContext).apply {
+                        player = controller
+                        useController = false
+                        keepScreenOn = true
+                        setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                    }
+                },
+                update = {
+                    it.player = controller
+                    it.useController = false
+                    it.keepScreenOn = true
+                }
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                TextButton(onClick = onExpand) {
+                    Text("Agrandir", color = AppText, fontSize = 12.sp)
+                }
+                TextButton(onClick = onTogglePlayback) {
+                    Text(if (isPlaying) "Pause" else "Lire", color = AppAccent, fontSize = 12.sp)
+                }
+                TextButton(onClick = onClose) {
+                    Text("Fermer", color = Color(0xFFFF8A80), fontSize = 12.sp)
+                }
             }
         }
     }
