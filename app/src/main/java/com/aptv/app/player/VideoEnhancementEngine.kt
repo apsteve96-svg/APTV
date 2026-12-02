@@ -71,7 +71,11 @@ object VideoEnhancementEngine {
     }
 
     fun apply(context: Context, mode: VideoEnhancementMode): Boolean {
-        val player = activePlayer ?: return mode == VideoEnhancementMode.STANDARD
+        val player = activePlayer ?: return when (mode) {
+            VideoEnhancementMode.STANDARD -> true
+            VideoEnhancementMode.ENHANCED -> detectDevice(context).supportsGpuEffects
+            VideoEnhancementMode.AI_EXPERIMENTAL -> false
+        }
         if (mode == VideoEnhancementMode.AI_EXPERIMENTAL) return false
 
         if (mode == VideoEnhancementMode.ENHANCED && !detectDevice(context).supportsGpuEffects) {
