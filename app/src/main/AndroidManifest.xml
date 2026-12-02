@@ -19,7 +19,7 @@
         android:allowBackup="true"
         android:label="APTV Ultimate"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
-        android:usesCleartextTraffic="true"
+        android:usesCleartextTraffic="false"
         android:hardwareAccelerated="true"
         android:supportsRtl="true">
 
