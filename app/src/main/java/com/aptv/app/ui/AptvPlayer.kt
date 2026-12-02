@@ -2,9 +2,12 @@ package com.aptv.app.ui
 
 import android.view.View
 import android.content.Context
+import android.app.Activity
+import android.media.AudioManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,8 +36,10 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -51,6 +56,31 @@ import androidx.media3.common.Tracks
 import androidx.media3.session.MediaController
 import androidx.media3.ui.PlayerView
 
+private fun Modifier.playerGestures(context: Context): Modifier = pointerInput(context) {
+    var brightnessSide = true
+    detectDragGesturesAfterLongPress(
+        onDragStart = { point -> brightnessSide = point.x < size.width / 2f },
+        onDrag = { change, amount ->
+            change.consume()
+            val height = size.height.toFloat().coerceAtLeast(1f)
+            if (brightnessSide) {
+                val activity = context as? Activity
+                if (activity != null) {
+                    val attributes = activity.window.attributes
+                    val current = if (attributes.screenBrightness < 0f) 0.5f else attributes.screenBrightness
+                    attributes.screenBrightness = (current - amount.y / height).coerceIn(0.03f, 1f)
+                    activity.window.attributes = attributes
+                }
+            } else {
+                val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                val current = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+                val delta = (-amount.y / height * max).roundToInt()
+                audio.setStreamVolume(AudioManager.STREAM_MUSIC, (current + delta).coerceIn(0, max), 0)
+            }
+        }
+    )
+}
 private data class MediaTrackOption(val label: String, val group: Tracks.Group, val index: Int)
 
 private fun readTrackOptions(player: Player, type: Int): List<MediaTrackOption> {
@@ -187,6 +217,7 @@ fun AptvVideoSurface(
                 .fillMaxWidth()
                 .aspectRatio(16f / 9f)
                 .background(Color.Black, RoundedCornerShape(12.dp))
+                .playerGestures(context)
         ) {
             if (!fullscreen) {
                 AndroidView(
@@ -301,6 +332,7 @@ private fun FullscreenPlayer(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black)
+                .playerGestures(LocalContext.current)
         ) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
