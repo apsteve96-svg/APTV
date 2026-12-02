@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -55,6 +57,9 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.session.MediaController
 import androidx.media3.ui.PlayerView
+import com.aptv.app.player.VideoEnhancementEngine
+import com.aptv.app.settings.SettingsRepository
+import com.aptv.app.settings.VideoEnhancementMode
 
 private fun Modifier.playerGestures(context: Context): Modifier = pointerInput(context) {
     var brightnessSide = true
@@ -167,8 +172,11 @@ fun AptvVideoSurface(
     var selectedHeight by remember { mutableStateOf<Int?>(null) }
     var showAudio by remember { mutableStateOf(false) }
     var showSubtitles by remember { mutableStateOf(false) }
+    var showEnhancement by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val qualityPrefs = remember(context) { context.getSharedPreferences("aptv_playback", Context.MODE_PRIVATE) }
+    var enhancementMode by remember { mutableStateOf(SettingsRepository.load(context).videoEnhancementMode) }
+    val deviceProfile = remember(context) { VideoEnhancementEngine.detectDevice(context) }
 
     DisposableEffect(controller) {
         if (controller == null) {
@@ -237,7 +245,7 @@ fun AptvVideoSurface(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(
                 onClick = { showQuality = true },
                 enabled = controller != null && options.isNotEmpty()
@@ -252,6 +260,7 @@ fun AptvVideoSurface(
             }
             OutlinedButton(onClick = { showAudio = true }, enabled = audioOptions.isNotEmpty()) { Text("Audio") }
             OutlinedButton(onClick = { showSubtitles = true }, enabled = subtitleOptions.isNotEmpty()) { Text("Sous-titres") }
+            OutlinedButton(onClick = { showEnhancement = true }) { Text("Image : " + if (enhancementMode == VideoEnhancementMode.ENHANCED) "GPU" else "Standard") }
             OutlinedButton(
                 onClick = { fullscreen = true },
                 enabled = controller != null
@@ -267,6 +276,7 @@ fun AptvVideoSurface(
             onQuality = { showQuality = true },
             onAudio = { showAudio = true },
             onSubtitles = { showSubtitles = true },
+            onEnhancement = { showEnhancement = true },
             qualityAvailable = options.isNotEmpty(),
             audioAvailable = audioOptions.isNotEmpty(),
             subtitlesAvailable = subtitleOptions.isNotEmpty(),
@@ -287,6 +297,26 @@ fun AptvVideoSurface(
             onDismiss = { showQuality = false }
         )
     }
+
+    if (showEnhancement) {
+        VideoModeDialog(
+            selected = enhancementMode,
+            enhancedAvailable = deviceProfile.supportsGpuEffects,
+            onSelect = { mode ->
+                val current = SettingsRepository.load(context)
+                val next = current.copy(videoEnhancementMode = mode)
+                SettingsRepository.save(context, next)
+                val applied = VideoEnhancementEngine.apply(context, mode)
+                enhancementMode = if (mode == VideoEnhancementMode.ENHANCED && !applied) VideoEnhancementMode.STANDARD else mode
+                if (enhancementMode != mode) {
+                    SettingsRepository.save(context, next.copy(videoEnhancementMode = enhancementMode))
+                }
+                showEnhancement = false
+            },
+            onDismiss = { showEnhancement = false }
+        )
+    }
+
     if (showAudio) {
         TrackDialog("Piste audio", audioOptions, "Automatique", null,
             onSelect = { option -> controller?.let { applyTrack(it, C.TRACK_TYPE_AUDIO, option) }; showAudio = false },
@@ -306,6 +336,7 @@ private fun FullscreenPlayer(
     onQuality: () -> Unit,
     onAudio: () -> Unit,
     onSubtitles: () -> Unit,
+    onEnhancement: () -> Unit,
     qualityAvailable: Boolean,
     audioAvailable: Boolean,
     subtitlesAvailable: Boolean,
@@ -365,8 +396,32 @@ private fun FullscreenPlayer(
                     if (qualityAvailable) OutlinedButton(onClick = onQuality) { Text("Qualité") }
                     if (audioAvailable) OutlinedButton(onClick = onAudio) { Text("Audio") }
                     if (subtitlesAvailable) OutlinedButton(onClick = onSubtitles) { Text("Sous-titres") }
+                    OutlinedButton(onClick = onEnhancement) { Text("Image") }
                     OutlinedButton(onClick = onClose) { Text("Fermer") }
                 }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun VideoModeDialog(
+    selected: VideoEnhancementMode,
+    enhancedAvailable: Boolean,
+    onSelect: (VideoEnhancementMode) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(18.dp), color = AptvColors.Card) {
+            Column(Modifier.padding(18.dp).widthIn(min = 280.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Amélioration vidéo", color = AptvColors.TextMain, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                QualityRow("Standard · consommation minimale", selected == VideoEnhancementMode.STANDARD) { onSelect(VideoEnhancementMode.STANDARD) }
+                QualityRow("Amélioré · filtres GPU", selected == VideoEnhancementMode.ENHANCED) { if (enhancedAvailable) onSelect(VideoEnhancementMode.ENHANCED) }
+                Text(if (enhancedAvailable) "Filtres GPU légers disponibles sur cet appareil." else "Filtres GPU indisponibles sur cet appareil.", color = AptvColors.TextMuted, fontSize = 11.sp)
+                Text("IA · bientôt", color = AptvColors.TextMuted, fontWeight = FontWeight.SemiBold)
+                Text("Le modèle neuronal temps réel n’est pas encore intégré. Ce mode reste volontairement désactivé.", color = AptvColors.TextMuted, fontSize = 11.sp)
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Fermer") }
             }
         }
     }
