@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.*
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
@@ -220,6 +221,18 @@ private fun VideoScreen(uri: Uri, onPlayer: (ExoPlayer) -> Unit, onSettings: () 
                 playWhenReady = true
             }
     }
+    var showDiagnostics by remember(exo) { mutableStateOf(false) }
+    var diagnosticTick by remember(exo) { mutableIntStateOf(0) }
+    LaunchedEffect(exo) { while (true) { diagnosticTick++; delay(1000) } }
+    val videoFormat = exo.videoFormat
+    val audioFormat = exo.audioFormat
+    val stateLabel = when (exo.playbackState) { Player.STATE_IDLE -> "En attente"; Player.STATE_BUFFERING -> "Mise en mémoire tampon"; Player.STATE_READY -> if (exo.isPlaying) "Lecture" else "Prêt / pause"; Player.STATE_ENDED -> "Terminé"; else -> "Inconnu" }
+    val resolutionLabel = if (videoFormat != null && videoFormat.width > 0 && videoFormat.height > 0) videoFormat.width.toString() + " × " + videoFormat.height else "Non détectée"
+    val fpsLabel = if (videoFormat != null && videoFormat.frameRate > 0f) String.format(java.util.Locale.getDefault(), "%.2f FPS", videoFormat.frameRate) else "Non communiqué"
+    val videoCodecLabel = videoFormat?.sampleMimeType ?: "Non détecté"
+    val audioCodecLabel = audioFormat?.sampleMimeType ?: "Non détecté"
+    val bitrateLabel = if (videoFormat != null && videoFormat.bitrate > 0) (videoFormat.bitrate / 1000).toString() + " kb/s (déclaré)" else "Non communiqué"
+    val bufferLabel = exo.bufferedPercentage.toString() + "% / " + (exo.totalBufferedDuration / 1000) + " s"
     DisposableEffect(exo, resumePrefs, resumeKey) {
         onPlayer(exo)
         onDispose {
@@ -249,7 +262,28 @@ private fun VideoScreen(uri: Uri, onPlayer: (ExoPlayer) -> Unit, onSettings: () 
                     .build()
                     .show()
             }) { Text("SOUS-TITRES") }
+            TextButton(onClick = { showDiagnostics = true }) { Text("DIAGNOSTICS") }
             TextButton(onClick = onSettings) { Text("PARAMÈTRES") }
+        }
+        if (showDiagnostics) {
+            Dialog(onDismissRequest = { showDiagnostics = false }) {
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151E2D)), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text("DIAGNOSTICS DU FLUX", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFF42D6A4))
+                        DiagnosticLine("État", stateLabel)
+                        DiagnosticLine("Résolution", resolutionLabel)
+                        DiagnosticLine("Images/seconde annoncées", fpsLabel)
+                        DiagnosticLine("Codec vidéo", videoCodecLabel)
+                        DiagnosticLine("Codec audio", audioCodecLabel)
+                        DiagnosticLine("Débit piste (métadonnée)", bitrateLabel)
+                        DiagnosticLine("Tampon", bufferLabel)
+                        DiagnosticLine("Chargement", if (exo.isLoading) "Oui" else "Non")
+                        DiagnosticLine("Position", (exo.currentPosition / 1000).toString() + " s")
+                        Text("Le débit indiqué est celui déclaré par la piste, pas une mesure du débit Internet.", color = Color.LightGray, fontSize = 12.sp)
+                        TextButton(onClick = { showDiagnostics = false }, modifier = Modifier.align(Alignment.End)) { Text("FERMER") }
+                    }
+                }
+            }
         }
         AndroidView(
             factory = { ctx ->
@@ -374,5 +408,15 @@ private fun DownloadsScreen(
 private fun CenterMessage(message: String) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Text(message, color = Color.White, fontSize = 24.sp)
+    }
+}
+
+
+@Composable
+private fun DiagnosticLine(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Color.LightGray, fontSize = 14.sp)
+        Spacer(Modifier.width(12.dp))
+        Text(value, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
