@@ -1,5 +1,9 @@
 name: APTV Android Build
 
+concurrency:
+  group: aptv-android-build-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
