@@ -74,7 +74,7 @@ private fun parseM3u(content: String): List<LiveChannel> {
     val channels = mutableListOf<LiveChannel>()
     var pendingName = ""
     var pendingGroup = "Chaînes"
-    content.lineSequence().forEach { raw ->
+    content.lineSequence().take(100_000).forEach { raw ->
         val line = raw.trim()
         if (line.startsWith("#EXTINF", ignoreCase = true)) {
             val metadata = line.substringAfter("#EXTINF:", "")
@@ -85,11 +85,13 @@ private fun parseM3u(content: String): List<LiveChannel> {
                 .find(metadata)?.groupValues?.getOrNull(1)?.ifBlank { "Chaînes" } ?: "Chaînes"
         } else if (line.isNotBlank() && !line.startsWith("#") &&
             (line.startsWith("http://", true) || line.startsWith("https://", true))) {
-            channels += LiveChannel(
-                name = pendingName.ifBlank { "Chaîne ${channels.size + 1}" },
-                url = line,
-                group = pendingGroup
-            )
+            if (channels.size < 10_000) {
+                channels += LiveChannel(
+                    name = pendingName.ifBlank { "Chaîne ${channels.size + 1}" },
+                    url = line,
+                    group = pendingGroup
+                )
+            }
             pendingName = ""
             pendingGroup = "Chaînes"
         }
@@ -107,7 +109,27 @@ private suspend fun downloadPlaylist(address: String): List<LiveChannel> =
             connection.setRequestProperty("User-Agent", "APTV/2.4 Android")
             val code = connection.responseCode
             if (code !in 200..299) error("Le serveur a répondu HTTP $code.")
-            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val maxBytes = 12 * 1024 * 1024
+            val declaredLength = connection.contentLengthLong
+            if (declaredLength > maxBytes) error("La playlist dépasse la limite de 12 Mo.")
+            val bytes = connection.inputStream.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8 * 1024)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > maxBytes) error("La playlist dépasse la limite de 12 Mo.")
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+            val body = bytes.toString(Charsets.UTF_8.name()).removePrefix("\uFEFF")
+            val trimmedBody = body.trimStart()
+            if (trimmedBody.startsWith("<!doctype html", true) || trimmedBody.startsWith("<html", true)) {
+                error("Le serveur a renvoyé une page Web au lieu d'une playlist M3U.")
+            }
             val parsed = parseM3u(body)
             if (parsed.isEmpty()) error("Aucune chaîne M3U valide trouvée dans cette liste.")
             parsed
@@ -269,12 +291,18 @@ fun LiveTvScreen(controller: MediaController?) {
         if (channels.isNotEmpty()) {
             Text("CHAÎNES · ${channels.size}", color = Color.White, fontWeight = FontWeight.Bold)
             OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Rechercher une chaîne") })
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                groups.take(5).forEach { group ->
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                groups.forEach { group ->
                     TextButton(onClick = { selectedGroup = group }) {
                         Text(if (selectedGroup == group) "• $group" else group, color = if (selectedGroup == group) Color(0xFF19D4C5) else Color.White, fontSize = 11.sp)
                     }
                 }
+            }
+            if (visibleChannels.isEmpty()) {
+                Text("Aucune chaîne ne correspond à votre recherche dans cette catégorie.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 visibleChannels.forEach { channel ->
