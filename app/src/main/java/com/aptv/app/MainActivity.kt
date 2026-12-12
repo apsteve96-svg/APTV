@@ -319,7 +319,7 @@ private fun APTVApp() {
                     pipMode = pipMode
                 )
 
-                AppPage.LIVE_TV -> LiveTvScreen(controller = mediaController)
+                AppPage.LIVE_TV -> LiveTvScreen(controller = mediaController, tvMode = tvMode)
 
                 AppPage.SETTINGS -> AptvSettings()
             }
