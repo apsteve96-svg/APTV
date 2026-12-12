@@ -21,8 +21,6 @@ data class APTVSettings(
     val videoEnhancementMode: VideoEnhancementMode = VideoEnhancementMode.STANDARD,
     val liveDelayEnabled: Boolean = true,
     val liveTargetOffsetMs: Long = 30_000L,
-    val automaticQuality: Boolean = true,
-    val adaptiveNetwork: Boolean = true,
     val automaticReconnect: Boolean = true
 )
 
@@ -78,8 +76,6 @@ object SettingsRepository {
             },
             liveDelayEnabled = prefs.getBoolean("live_delay_enabled", true),
             liveTargetOffsetMs = prefs.getLong("live_target_offset_ms", 30_000L).coerceIn(0L, 120_000L),
-            automaticQuality = prefs.getBoolean("automatic_quality", true),
-            adaptiveNetwork = prefs.getBoolean("adaptive_network", true),
             automaticReconnect = prefs.getBoolean("automatic_reconnect", true)
         )
     }
@@ -95,8 +91,6 @@ object SettingsRepository {
             .putString("video_enhancement_mode", settings.videoEnhancementMode.name)
             .putBoolean("live_delay_enabled", settings.liveDelayEnabled)
             .putLong("live_target_offset_ms", settings.liveTargetOffsetMs)
-            .putBoolean("automatic_quality", settings.automaticQuality)
-            .putBoolean("adaptive_network", settings.adaptiveNetwork)
             .putBoolean("automatic_reconnect", settings.automaticReconnect)
             .apply()
     }
