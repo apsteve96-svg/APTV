@@ -222,6 +222,12 @@ private fun APTVApp() {
         if (page == AppPage.BROWSER) browserStarted = true
     }
 
+    // Global navigation fallback: the browser handles WebView history and
+    // its library first; this handler returns to the app's home screen.
+    BackHandler(enabled = !pipMode && page != AppPage.HOME) {
+        page = AppPage.HOME
+    }
+
     Scaffold(
         containerColor = AppBackground,
         topBar = {
