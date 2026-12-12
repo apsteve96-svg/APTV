@@ -57,6 +57,7 @@ private data class LiveChannel(
     val group: String = "Chaînes",
     val tvgId: String = ""
 )
+private data class SavedTvPlaylist(val name: String, val url: String)
 
 private object LiveTvStore {
     private const val PREFS = "aptv_live_tv"
@@ -92,6 +93,28 @@ private object LiveTvStore {
             array.put(JSONObject().put("name", channel.name).put("url", channel.url).put("group", channel.group).put("tvgId", channel.tvgId))
         }
         save(context, mapOf(key to array.toString()))
+    }
+
+    fun readPlaylists(context: Context): List<SavedTvPlaylist> {
+        val raw = get(context, "library_playlists")
+        if (raw.isBlank()) return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                val url = item.optString("url")
+                if (!url.startsWith("http://") && !url.startsWith("https://")) return@mapNotNull null
+                SavedTvPlaylist(item.optString("name", "Ma playlist"), url)
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun writePlaylists(context: Context, playlists: List<SavedTvPlaylist>) {
+        val array = JSONArray()
+        playlists.forEach { playlist ->
+            array.put(JSONObject().put("name", playlist.name).put("url", playlist.url))
+        }
+        save(context, mapOf("library_playlists" to array.toString()))
     }
 }
 
@@ -183,6 +206,8 @@ fun LiveTvScreen(controller: MediaController?) {
     var libraryTab by remember { mutableStateOf("Toutes") }
     var favorites by remember { mutableStateOf(LiveTvStore.readChannels(context, "library_favorites")) }
     var recent by remember { mutableStateOf(LiveTvStore.readChannels(context, "library_recent")) }
+    var savedPlaylists by remember { mutableStateOf(LiveTvStore.readPlaylists(context)) }
+    var playlistName by remember { mutableStateOf("") }
 
     val groups = remember(channels) { listOf("Toutes") + channels.map { it.group }.distinct().sorted() }
     val libraryChannels = when (libraryTab) {
@@ -290,6 +315,42 @@ fun LiveTvScreen(controller: MediaController?) {
                 Button(onClick = { load(playlistUrl) }, enabled = !loading && playlistUrl.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
                     if (loading) CircularProgressIndicator()
                     else Text("Charger les chaînes")
+                }
+                OutlinedTextField(
+                    value = playlistName,
+                    onValueChange = { playlistName = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("Nom à donner à cette playlist") },
+                    placeholder = { Text("Ex. Mes chaînes africaines") }
+                )
+                TextButton(
+                    onClick = {
+                        val address = playlistUrl.trim()
+                        if (address.startsWith("http://") || address.startsWith("https://")) {
+                            val title = playlistName.trim().ifBlank { runCatching { URL(address).host }.getOrDefault("Ma playlist") }
+                            savedPlaylists = (listOf(SavedTvPlaylist(title, address)) + savedPlaylists.filterNot { it.url == address }).take(30)
+                            LiveTvStore.writePlaylists(context, savedPlaylists)
+                            playlistName = ""
+                            message = "Playlist ajoutée à votre bibliothèque personnelle."
+                        } else message = "Saisissez d’abord une URL de playlist valide."
+                    },
+                    enabled = playlistUrl.isNotBlank()
+                ) { Text("＋ Enregistrer dans ma bibliothèque") }
+                if (savedPlaylists.isNotEmpty()) {
+                    Text("MES PLAYLISTS ENREGISTRÉES", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    savedPlaylists.forEach { saved ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f).clickable { playlistUrl = saved.url; load(saved.url) }) {
+                                Text(saved.name, color = Color(0xFF19D4C5), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text(saved.url, color = Color(0xFF9AA8BB), fontSize = 9.sp, maxLines = 1)
+                            }
+                            TextButton(onClick = {
+                                savedPlaylists = savedPlaylists.filterNot { it.url == saved.url }
+                                LiveTvStore.writePlaylists(context, savedPlaylists)
+                            }) { Text("Retirer", color = Color(0xFFFF8A80), fontSize = 10.sp) }
+                        }
+                    }
                 }
             }
         }
