@@ -85,7 +85,7 @@ private fun parseM3u(content: String): List<LiveChannel> {
                 .ifBlank { "Chaîne ${channels.size + 1}" }
             pendingGroup = Regex("group-title=\"([^\"]*)\"")
                 .find(metadata)?.groupValues?.getOrNull(1)?.ifBlank { "Chaînes" } ?: "Chaînes"
-            pendingTvgId = Regex("tvg-id=\\"([^\\"]*)\\"").find(metadata)?.groupValues?.getOrNull(1).orEmpty()
+            pendingTvgId = Regex("tvg-id=\"([^\"]*)\"").find(metadata)?.groupValues?.getOrNull(1).orEmpty()
         } else if (line.isNotBlank() && !line.startsWith("#") &&
             (line.startsWith("http://", true) || line.startsWith("https://", true))) {
             if (channels.size < 10_000) {
