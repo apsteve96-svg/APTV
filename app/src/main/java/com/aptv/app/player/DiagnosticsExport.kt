@@ -10,7 +10,9 @@ import android.widget.Toast
 import androidx.media3.common.Player
 
 object DiagnosticsExport {
-
+    private const val PREFS = "aptv_crash_diagnostics"
+    private const val LAST_ERROR = "last_error"
+    private const val LAST_CRASH = "last_crash"
     private var loadStartedAt = 0L
     private var readyAt = 0L
 
@@ -20,9 +22,45 @@ object DiagnosticsExport {
     }
 
     fun markReady() {
-        if (loadStartedAt > 0L && readyAt == 0L) {
-            readyAt = SystemClock.elapsedRealtime()
-        }
+        if (loadStartedAt > 0L && readyAt == 0L) readyAt = SystemClock.elapsedRealtime()
+    }
+
+    fun recordThrowable(context: Context, source: String, throwable: Throwable) {
+        val trace = buildString {
+            appendLine("Source: $source")
+            appendLine("Type: ${throwable.javaClass.name}")
+            appendLine("Message: ${throwable.message}")
+            throwable.stackTrace.take(35).forEach { appendLine(" at $it") }
+            var cause = throwable.cause
+            var depth = 0
+            while (cause != null && depth < 4) {
+                appendLine("Caused by: ${cause.javaClass.name}: ${cause.message}")
+                cause.stackTrace.take(15).forEach { appendLine(" at $it") }
+                cause = cause.cause
+                depth++
+            }
+        }.take(12000)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(LAST_ERROR, trace).commit()
+    }
+
+    fun recordFatal(context: Context, thread: Thread, throwable: Throwable) {
+        val trace = buildString {
+            appendLine("THREAD: ${thread.name}")
+            appendLine("TYPE: ${throwable.javaClass.name}")
+            appendLine("MESSAGE: ${throwable.message}")
+            throwable.stackTrace.take(60).forEach { appendLine(" at $it") }
+            var cause = throwable.cause
+            var depth = 0
+            while (cause != null && depth < 5) {
+                appendLine("Caused by: ${cause.javaClass.name}: ${cause.message}")
+                cause.stackTrace.take(20).forEach { appendLine(" at $it") }
+                cause = cause.cause
+                depth++
+            }
+        }.take(16000)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(LAST_CRASH, trace).commit()
     }
 
     private fun startupMs(): Long? =
@@ -33,21 +71,14 @@ object DiagnosticsExport {
             val uri = Uri.parse(url)
             val base = (uri.scheme ?: "?") + "://" + (uri.host ?: "?") + (uri.path ?: "")
             if (uri.query.isNullOrEmpty()) base else "$base ?[parametres masques]"
-        } catch (_: Exception) {
-            "[adresse illisible]"
-        }
+        } catch (_: Exception) { "[adresse illisible]" }
     }
 
-    fun build(
-        player: Player?,
-        d: StreamDiagnostics,
-        error: String?,
-        profile: String
-    ): String {
+    fun build(player: Player?, d: StreamDiagnostics, error: String?, profile: String, context: Context? = null): String {
         val url = player?.currentMediaItem?.mediaId.orEmpty()
         val errorName = player?.playerError?.errorCodeName
         val startup = startupMs()?.let { "$it ms" } ?: "non mesure"
-
+        val saved = context?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return buildString {
             appendLine("APTV - diagnostic")
             appendLine("Flux : " + if (url.startsWith("http")) maskUrl(url) else "aucun")
@@ -60,10 +91,14 @@ object DiagnosticsExport {
             appendLine("Position : " + d.positionSeconds + " s / " + d.durationSeconds + " s")
             appendLine("Profil : $profile")
             appendLine("Demarrage mesure : $startup")
-            if (errorName != null || error != null) {
-                appendLine("Erreur : " + (errorName ?: "") + " " + (error ?: ""))
-            }
-            appendLine("Appareil : " + Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE)
+            if (errorName != null || error != null) appendLine("Erreur lecteur : ${errorName ?: ""} ${error ?: ""}")
+            appendLine("Appareil : ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
+            val fatal = saved?.getString(LAST_CRASH, null)
+            val media = saved?.getString(LAST_ERROR, null)
+            appendLine("\n--- DERNIER PLANTAGE FATAL ---")
+            appendLine(fatal ?: "Aucun plantage Java fatal capture.")
+            appendLine("\n--- DERNIERE ERREUR DU LECTEUR ---")
+            appendLine(media ?: "Aucune erreur du lecteur enregistree.")
         }
     }
 
