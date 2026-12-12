@@ -15,8 +15,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
-import androidx.media3.cast.MediaRouteButtonFactory
-import androidx.mediarouter.app.MediaRouteButton
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.aptv.app.player.PlaybackService
@@ -529,11 +527,7 @@ private fun PlayerScreen(
         }
     }
 
-    fun loadStream(
-        url: String,
-        autoplay: Boolean,
-        detectedFormat: String? = null
-    ) {
+    fun loadStream(url: String, autoplay: Boolean) {
         val player = controller ?: return
         val cleanUrl = url.trim()
 
@@ -541,56 +535,25 @@ private fun PlayerScreen(
             !cleanUrl.startsWith("http://")
         ) return
 
-        // Some providers hide the real format behind signed or extensionless URLs.
-        // Keep the format detected by the browser instead of relying only on the URL.
         val path = cleanUrl.substringBefore("?").lowercase()
-        val format = detectedFormat?.uppercase()
         val mime = when {
-            format == "HLS" || path.endsWith(".m3u8") ->
-                MimeTypes.APPLICATION_M3U8
-            format == "DASH" || path.endsWith(".mpd") ->
-                MimeTypes.APPLICATION_MPD
+            path.endsWith(".m3u8") -> MimeTypes.APPLICATION_M3U8
+            path.endsWith(".mpd") -> MimeTypes.APPLICATION_MPD
             else -> null
         }
 
-        val builder = MediaItem.Builder().setUri(Uri.parse(cleanUrl)).setMediaId(cleanUrl)
+        val builder = MediaItem.Builder().setUri(Uri.parse(cleanUrl))
         if (mime != null) builder.setMimeType(mime)
-        // A 30-second live offset is an ExoPlayer live-position target, not
-        // a claim that 30 seconds are downloaded into local memory. It only
-        // applies to HLS/DASH streams whose manifests expose a seekable live window.
-        val playbackPreferences = SettingsRepository.load(context)
-        if (mime != null && playbackPreferences.liveDelayEnabled) {
-            builder.setLiveConfiguration(
-                MediaItem.LiveConfiguration.Builder()
-                    .setTargetOffsetMs(playbackPreferences.liveTargetOffsetMs)
-                    .build()
-            )
-        }
 
-        try {
-            com.aptv.app.player.StreamContext.activate(cleanUrl)
-            com.aptv.app.player.DiagnosticsExport.markLoad()
-            // Live streams must always start at the live edge. Never apply a
-            // stale VOD resume position to an HLS/DASH live manifest.
-            val resumePosition = if (mime == null) {
-                runCatching { com.aptv.app.player.ResumeStore.get(context, cleanUrl) }.getOrDefault(0L)
-            } else 0L
-            player.setMediaItem(builder.build(), resumePosition)
-            if (settings.saveHistory) {
-                runCatching { com.aptv.app.data.VideoHistory.add(context, cleanUrl) }
-            }
-            player.prepare()
-            player.playWhenReady = autoplay
-            if (autoplay) player.play()
-            refreshStatus(player)
-        } catch (error: Exception) {
-            // Invalid/unsupported stream metadata must not crash the whole app.
-            runCatching { player.stop() }
-            playerStatus = PlayerStatus(
-                state = "ERROR",
-                error = "Impossible d'ouvrir ce flux : ${error.message ?: error.javaClass.simpleName}"
-            )
+        player.setMediaItem(builder.build())
+        if (settings.saveHistory) {
+            com.aptv.app.data.VideoHistory.add(context, cleanUrl)
         }
+        player.prepare()
+        player.playWhenReady = autoplay
+        if (autoplay) player.play()
+
+        refreshStatus(player)
     }
 
     LaunchedEffect(initialVideo?.url, controller) {
@@ -648,17 +611,7 @@ private fun PlayerScreen(
                 fontSize = 11.sp,
                 letterSpacing = 1.5.sp
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Caster sur TV", color = AppText, fontSize = 12.sp)
-                AndroidView(
-                    modifier = Modifier.size(48.dp),
-                    factory = { viewContext ->
-                        MediaRouteButton(viewContext).also { button ->
-                            MediaRouteButtonFactory.setUpMediaRouteButton(viewContext, button)
-                        }
-                    }
-                )
-            }
+
         }
 
         OutlinedTextField(
@@ -685,22 +638,6 @@ private fun PlayerScreen(
             controller = controller,
             keepScreenOn = settings.keepScreenOn
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Diffuser cette vidéo sur un téléviseur", color = AppMuted, fontSize = 12.sp)
-            AndroidView(
-                modifier = Modifier.size(52.dp),
-                factory = { viewContext ->
-                    MediaRouteButton(viewContext).also { button ->
-                        MediaRouteButtonFactory.setUpMediaRouteButton(viewContext, button)
-                    }
-                }
-            )
-        }
-
         if (controller == null) {
             Text("Connexion au moteur multimédia…", color = AppMuted)
         }
