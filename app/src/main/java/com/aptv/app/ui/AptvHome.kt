@@ -265,7 +265,8 @@ fun AptvHome(
                 videos.forEach { entry ->
                     EntryCard(
                         title = entry.title.ifBlank { hostOf(entry.url) },
-                        subtitle = hostOf(entry.url)
+                        subtitle = hostOf(entry.url),
+                        tvMode = tvMode
                     ) {
                         onPlayVideo(
                             DetectedVideo(
