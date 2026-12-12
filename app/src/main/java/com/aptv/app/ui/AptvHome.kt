@@ -60,6 +60,8 @@ private data class SiteShortcut(
     val color: Color
 )
 
+private val PRIORITY_SITE = SiteShortcut("FawaNews", "http://fawanews.sc", Color(0xFFE53935))
+
 private val FREE_STREAMING_SITES = listOf(
     SiteShortcut("Plex", "https://watch.plex.tv/on-demand", Color(0xFFE5A00D)),
     SiteShortcut("Filmzie", "https://filmzie.com/home", Color(0xFF00A99D)),
@@ -137,6 +139,14 @@ fun AptvHome(
                 )
             }
             AptvLogo(logoSize = if (tvMode) 104.dp else 84.dp)
+        }
+
+        SectionTitle("FawaNews · ACCÈS PRIORITAIRE")
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            SiteCard(PRIORITY_SITE, tvMode) { onOpenUrl(PRIORITY_SITE.url) }
         }
 
         if (tvMode) {
