@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -78,7 +79,9 @@ fun AptvHome(
     onOpenUrl: (String) -> Unit,
     onResumeBrowser: () -> Unit,
     onOpenPlayer: () -> Unit,
-    onPlayVideo: (DetectedVideo) -> Unit
+    onPlayVideo: (DetectedVideo) -> Unit,
+    onOpenLiveTv: () -> Unit,
+    tvMode: Boolean = false
 ) {
     val context = LocalContext.current
     var address by remember { mutableStateOf("") }
@@ -136,6 +139,29 @@ fun AptvHome(
                 )
             }
             AptvLogo(logoSize = 84.dp)
+        }
+
+        if (tvMode) {
+            SectionTitle("Accès rapide")
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                val quickActions: List<Triple<String, String, () -> Unit>> = listOf(
+                    Triple("TV DIRECT", "Chaînes et guide TV", onOpenLiveTv),
+                    Triple("FILMS GRATUITS", "Plex · Filmzie · Archives", { onOpenUrl(FREE_STREAMING_SITES.first().url) }),
+                    Triple("NAVIGATEUR", "Explorer le Web", onResumeBrowser),
+                    Triple("LECTEUR", "Lire une vidéo", onOpenPlayer)
+                )
+                quickActions.forEach { (title, subtitle, action) ->
+                    FocusCard(onClick = action, modifier = Modifier.width(238.dp).height(116.dp)) {
+                        Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.Center) {
+                            Text(title, color = AptvColors.BlueLight, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(subtitle, color = AptvColors.TextMuted, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
         }
 
         Row(
@@ -289,6 +315,11 @@ private fun FocusCard(
                 shape = shape
             )
             .onFocusChanged { focused = it.isFocused }
+            .graphicsLayer {
+                val scale = if (focused) 1.045f else 1f
+                scaleX = scale
+                scaleY = scale
+            }
             .clickable(onClick = onClick),
         content = content
     )
