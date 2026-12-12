@@ -47,6 +47,8 @@ import com.aptv.app.settings.SettingsRepository
 import com.aptv.app.settings.VideoEnhancementMode
 import com.aptv.app.settings.profileDescription
 import com.aptv.app.settings.profileLabel
+import com.aptv.app.i18n.AppLanguage
+import com.aptv.app.i18n.tr
 
 private enum class SettingsCategory(val label: String) {
     PLAYBACK("Lecture"),
@@ -55,8 +57,18 @@ private enum class SettingsCategory(val label: String) {
     APP("Application")
 }
 
+private fun categoryTitle(category: SettingsCategory, language: AppLanguage): String = when (category) {
+    SettingsCategory.PLAYBACK -> tr(language, "playback")
+    SettingsCategory.BUFFER -> tr(language, "buffer_network")
+    SettingsCategory.BROWSER -> tr(language, "browser_settings")
+    SettingsCategory.APP -> tr(language, "app")
+}
+
 @Composable
-fun AptvSettings() {
+fun AptvSettings(
+    language: AppLanguage = AppLanguage.FRENCH,
+    onLanguageChange: (AppLanguage) -> Unit = {}
+) {
     val context = LocalContext.current
     var settings by remember { mutableStateOf(SettingsRepository.load(context)) }
     var category by remember { mutableStateOf(SettingsCategory.PLAYBACK) }
@@ -83,7 +95,7 @@ fun AptvSettings() {
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = "Paramètres",
+                    text = tr(language, "app_settings_title"),
                     color = AptvColors.TextMain,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
@@ -91,7 +103,7 @@ fun AptvSettings() {
                 )
                 SettingsCategory.values().forEach { item ->
                     CategoryItem(
-                        label = item.label,
+                        label = categoryTitle(item, language),
                         selected = item == category,
                         modifier = Modifier.fillMaxWidth()
                     ) { category = item }
@@ -100,6 +112,8 @@ fun AptvSettings() {
             SettingsContent(
                 category = category,
                 settings = settings,
+                language = language,
+                onLanguageChange = onLanguageChange,
                 update = update,
                 modifier = Modifier
                     .weight(1f)
@@ -146,6 +160,8 @@ private fun seconds(ms: Int): String = "%.1f s".format(ms / 1000.0)
 private fun SettingsContent(
     category: SettingsCategory,
     settings: APTVSettings,
+    language: AppLanguage,
+    onLanguageChange: (AppLanguage) -> Unit,
     update: (APTVSettings) -> Unit,
     modifier: Modifier
 ) {
@@ -159,7 +175,7 @@ private fun SettingsContent(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(
-            text = category.label,
+            text = categoryTitle(category, language),
             color = AptvColors.TextMain,
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold
@@ -265,6 +281,15 @@ private fun SettingsContent(
             }
 
             SettingsCategory.APP -> {
+                Text(tr(language, "language"), color = AptvColors.Turquoise, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Note(tr(language, "language_help"))
+                AppLanguage.values().forEach { option ->
+                    ChoiceRow(
+                        selected = language == option,
+                        title = option.nativeName,
+                        description = if (language == option) tr(language, "language_saved") else option.code.uppercase()
+                    ) { onLanguageChange(option) }
+                }
                 val version = remember {
                     try {
                         context.packageManager
