@@ -504,13 +504,14 @@ private fun PlayerScreen(
 
         val builder = MediaItem.Builder().setUri(Uri.parse(cleanUrl)).setMediaId(cleanUrl)
         if (mime != null) builder.setMimeType(mime)
-        if (mime != null &&
-            SettingsRepository.load(context).profile ==
-            com.aptv.app.settings.PlaybackProfile.LOW_LATENCY
-        ) {
+        // A 30-second live offset is an ExoPlayer live-position target, not
+        // a claim that 30 seconds are downloaded into local memory. It only
+        // applies to HLS/DASH streams whose manifests expose a seekable live window.
+        val playbackPreferences = SettingsRepository.load(context)
+        if (mime != null && playbackPreferences.liveDelayEnabled) {
             builder.setLiveConfiguration(
                 MediaItem.LiveConfiguration.Builder()
-                    .setTargetOffsetMs(3_000)
+                    .setTargetOffsetMs(playbackPreferences.liveTargetOffsetMs)
                     .build()
             )
         }
