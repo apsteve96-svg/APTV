@@ -11,7 +11,6 @@ object LocalHome {
 
     private data class Tile(val name: String, val url: String, val color: String)
 
-    )
 
     private val FREE_STREAMING = listOf(
         Tile("Plex", "https://watch.plex.tv/on-demand", "#E5A00D"),
