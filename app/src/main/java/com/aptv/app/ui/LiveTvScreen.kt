@@ -199,11 +199,11 @@ fun LiveTvScreen(controller: MediaController?) {
                     listOf(
                         "Bénin" to "bj", "Côte d’Ivoire" to "ci", "Sénégal" to "sn",
                         "Togo" to "tg", "Nigeria" to "ng", "Ghana" to "gh",
-                        "France" to "fr", "Toutes" to "all"
+                        "France" to "fr", "Afrique" to "afr", "Monde" to "ww"
                     ).forEach { (country, code) ->
                         TextButton(onClick = {
                             val url = "https://iptv-org.github.io/iptv/" +
-                                (if (code == "all") "index" else "countries/$code") + ".m3u"
+                                (if (code.length == 2) "countries/$code" else "regions/$code") + ".m3u"
                             playlistUrl = url
                             load(url)
                         }, enabled = !loading) {
