@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
@@ -189,6 +190,10 @@ private fun WebScreen() {
 private fun VideoScreen(uri: Uri, onPlayer: (ExoPlayer) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val trackSelector = remember(context) { DefaultTrackSelector(context) }
+    val resumePrefs = remember(context) {
+        context.getSharedPreferences("aptv_tv_playback", Context.MODE_PRIVATE)
+    }
+    val resumeKey = remember(uri) { "position_" + uri.toString().hashCode() }
     val exo = remember(uri, trackSelector) {
         ExoPlayer.Builder(context)
             .setTrackSelector(trackSelector)
@@ -196,12 +201,21 @@ private fun VideoScreen(uri: Uri, onPlayer: (ExoPlayer) -> Unit) {
             .apply {
                 setMediaItem(MediaItem.fromUri(uri))
                 prepare()
+                val savedPosition = resumePrefs.getLong(resumeKey, 0L)
+                if (savedPosition > 5_000L) seekTo(savedPosition)
                 playWhenReady = true
             }
     }
-    DisposableEffect(exo) {
+    DisposableEffect(exo, resumePrefs, resumeKey) {
         onPlayer(exo)
-        onDispose { exo.release() }
+        onDispose {
+            if (exo.playbackState != Player.STATE_ENDED && exo.currentPosition > 5_000L) {
+                resumePrefs.edit().putLong(resumeKey, exo.currentPosition).apply()
+            } else {
+                resumePrefs.edit().remove(resumeKey).apply()
+            }
+            exo.release()
+        }
     }
     AndroidView(
         factory = { ctx ->
