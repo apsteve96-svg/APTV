@@ -1,0 +1,287 @@
+package com.aptv.tv
+
+import android.app.DownloadManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.webkit.CookieManager
+import android.webkit.DownloadListener
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+
+private const val WEB_HOME = "http://fawanews.sc"
+private const val SEARCH_HOME = "https://html.duckduckgo.com/html/?q="
+
+@Composable
+fun WebScreen() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("aptv_tv_browser", Context.MODE_PRIVATE) }
+    var address by remember { mutableStateOf(WEB_HOME) }
+    var pageTitle by remember { mutableStateOf("FawaNews") }
+    var progress by remember { mutableIntStateOf(0) }
+    var canGoBack by remember { mutableStateOf(false) }
+    var canGoForward by remember { mutableStateOf(false) }
+    var desktopMode by remember { mutableStateOf(prefs.getBoolean("desktop_mode", false)) }
+    var bookmarks by remember {
+        mutableStateOf(prefs.getStringSet("bookmarks", emptySet())?.toList()?.sorted() ?: emptyList())
+    }
+    var history by remember {
+        mutableStateOf(prefs.getString("history", "")?.split("\n")?.filter { it.isNotBlank() } ?: emptyList())
+    }
+    var showBookmarks by remember { mutableStateOf(false) }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    var status by remember { mutableStateOf("Navigateur prêt") }
+
+    fun normalizeAddress(input: String): String {
+        val value = input.trim()
+        if (value.isEmpty()) return WEB_HOME
+        if (value.startsWith("http://", true) || value.startsWith("https://", true)) return value
+        if (value.startsWith("www.", true) || (value.contains(".") && !value.contains(" "))) return "https://$value"
+        return SEARCH_HOME + Uri.encode(value)
+    }
+
+    fun rememberVisited(url: String) {
+        if (!url.startsWith("http://") && !url.startsWith("https://")) return
+        history = (listOf(url) + history.filterNot { it == url }).take(80)
+        prefs.edit().putString("history", history.joinToString("\n")).apply()
+    }
+
+    fun updateNavigation(view: WebView?) {
+        canGoBack = view?.canGoBack() == true
+        canGoForward = view?.canGoForward() == true
+    }
+
+    fun navigate(input: String) {
+        val target = normalizeAddress(input)
+        address = target
+        showBookmarks = false
+        webView?.loadUrl(target)
+    }
+
+    BackHandler(enabled = canGoBack) {
+        webView?.goBack()
+        updateNavigation(webView)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { webView?.stopLoading() }
+    }
+
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("WEB", color = Color(0xFF42D6A4), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+            Text(
+                pageTitle.ifBlank { "Navigation Web" },
+                color = Color.White, fontSize = 17.sp, maxLines = 1,
+                modifier = Modifier.weight(1f)
+            )
+            TextButton(onClick = {
+                desktopMode = !desktopMode
+                prefs.edit().putBoolean("desktop_mode", desktopMode).apply()
+                webView?.let { view ->
+                    applyBrowserMode(view, desktopMode)
+                    view.reload()
+                }
+            }) { Text(if (desktopMode) "MODE MOBILE" else "MODE ORDINATEUR") }
+        }
+
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            OutlinedTextField(
+                value = address,
+                onValueChange = { address = it },
+                modifier = Modifier.weight(1f).heightIn(min = 54.dp),
+                singleLine = true,
+                label = { Text("Adresse web ou recherche") },
+                textStyle = LocalTextStyle.current.copy(fontSize = 15.sp)
+            )
+            Button(onClick = { navigate(address) }, modifier = Modifier.height(54.dp).focusable()) {
+                Text("ALLER")
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = {
+                webView?.goBack()
+                updateNavigation(webView)
+            }, enabled = canGoBack, modifier = Modifier.focusable()) { Text("◀") }
+            OutlinedButton(onClick = {
+                webView?.goForward()
+                updateNavigation(webView)
+            }, enabled = canGoForward, modifier = Modifier.focusable()) { Text("▶") }
+            OutlinedButton(onClick = { webView?.reload() }, modifier = Modifier.focusable()) { Text("ACTUALISER") }
+            OutlinedButton(onClick = { navigate(WEB_HOME) }, modifier = Modifier.focusable()) { Text("ACCUEIL") }
+            OutlinedButton(onClick = {
+                val current = webView?.url ?: address
+                if (current.isNotBlank()) {
+                    bookmarks = (bookmarks + current).distinct().take(100)
+                    prefs.edit().putStringSet("bookmarks", bookmarks.toSet()).apply()
+                    status = "Favori enregistré"
+                }
+            }, modifier = Modifier.focusable()) { Text("★ FAVORI") }
+            OutlinedButton(onClick = { showBookmarks = !showBookmarks }, modifier = Modifier.focusable()) {
+                Text(if (showBookmarks) "MASQUER" else "FAVORIS")
+            }
+        }
+
+        if (progress in 1..99) {
+            LinearProgressIndicator(
+                progress = { progress / 100f },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        if (showBookmarks) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151E2D))) {
+                Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                    Text("FAVORIS ET PAGES RÉCENTES", fontWeight = FontWeight.Bold)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                        bookmarks.forEach { saved ->
+                            TextButton(onClick = { navigate(saved) }) {
+                                Text(Uri.parse(saved).host ?: saved, maxLines = 1)
+                            }
+                        }
+                    }
+                    HorizontalDivider()
+                    LazyColumn(Modifier.heightIn(max = 110.dp)) {
+                        items(history.take(12)) { visited ->
+                            TextButton(onClick = { navigate(visited) }) {
+                                Text(visited, maxLines = 1)
+                            }
+                        }
+                    }
+                    if (bookmarks.isNotEmpty()) {
+                        TextButton(onClick = {
+                            bookmarks = emptyList()
+                            prefs.edit().remove("bookmarks").apply()
+                        }) { Text("EFFACER LES FAVORIS") }
+                    }
+                }
+            }
+        }
+
+        AndroidView(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    webView = this
+                    isFocusable = true
+                    isFocusableInTouchMode = true
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.databaseEnabled = true
+                    settings.loadsImagesAutomatically = true
+                    settings.mediaPlaybackRequiresUserGesture = true
+                    settings.cacheMode = WebSettings.LOAD_DEFAULT
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
+                    settings.javaScriptCanOpenWindowsAutomatically = false
+                    settings.setSupportMultipleWindows(false)
+                    settings.safeBrowsingEnabled = true
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                    applyBrowserMode(this, desktopMode)
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                            address = url
+                            progress = 5
+                            updateNavigation(view)
+                        }
+
+                        override fun onPageFinished(view: WebView, url: String) {
+                            address = url
+                            pageTitle = view.title ?: url
+                            progress = 100
+                            status = "Page chargée"
+                            rememberVisited(url)
+                            updateNavigation(view)
+                        }
+
+                        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                            val target = request.url
+                            return when (target.scheme?.lowercase()) {
+                                "http", "https", "about" -> false
+                                "intent" -> {
+                                    try {
+                                        val intent = Intent.parseUri(target.toString(), Intent.URI_INTENT_SCHEME)
+                                        ctx.startActivity(intent)
+                                    } catch (_: Exception) { status = "Lien externe non disponible" }
+                                    true
+                                }
+                                else -> true
+                            }
+                        }
+                    }
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onProgressChanged(view: WebView, newProgress: Int) {
+                            progress = newProgress
+                        }
+                        override fun onReceivedTitle(view: WebView, title: String?) {
+                            if (!title.isNullOrBlank()) pageTitle = title
+                        }
+                    }
+                    setDownloadListener(DownloadListener { url, _, contentDisposition, mimeType, _ ->
+                        try {
+                            val request = DownloadManager.Request(Uri.parse(url))
+                                .setMimeType(mimeType)
+                                .setTitle(android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType))
+                                .setDescription("Téléchargement depuis APTV")
+                                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                .setAllowedOverMetered(true)
+                                .setAllowedOverRoaming(false)
+                                .setDestinationInExternalFilesDir(ctx, android.os.Environment.DIRECTORY_DOWNLOADS,
+                                    "web-" + System.currentTimeMillis() + "-" +
+                                        android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType))
+                            (ctx.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                            status = "Téléchargement ajouté"
+                        } catch (_: Exception) {
+                            status = "Téléchargement impossible"
+                        }
+                    })
+                    loadUrl(WEB_HOME)
+                }
+            },
+            update = { view ->
+                webView = view
+                applyBrowserMode(view, desktopMode)
+            }
+        )
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(status, color = Color.LightGray, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            Text(if (desktopMode) "Affichage ordinateur" else "Affichage mobile", color = Color(0xFF42D6A4), fontSize = 12.sp)
+        }
+    }
+}
+
+private fun applyBrowserMode(view: WebView, desktop: Boolean) {
+    view.settings.useWideViewPort = desktop
+    view.settings.loadWithOverviewMode = desktop
+    view.settings.userAgentString = if (desktop) {
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    } else {
+        WebSettings.getDefaultUserAgent(view.context)
+    }
+}
