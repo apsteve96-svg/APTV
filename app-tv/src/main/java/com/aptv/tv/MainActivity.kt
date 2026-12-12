@@ -32,6 +32,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
+import androidx.media3.common.C
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
@@ -45,7 +48,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class TvPage { HOME, LIVE, LIBRARY, EPG, WEB, PLAYER, DOWNLOADS }
+private enum class TvPage { HOME, LIVE, LIBRARY, EPG, WEB, PLAYER, DOWNLOADS, SETTINGS }
 
 @Composable
 private fun AptvTvApp() {
@@ -77,7 +80,7 @@ private fun AptvTvApp() {
             when (page) {
                 TvPage.HOME -> HomeScreen(notice, { page = TvPage.LIVE }, { page = TvPage.WEB },
                     { picker.launch(arrayOf("video/*")) }, { mediaUrl = it; playerUri = Uri.parse(it); page = TvPage.PLAYER },
-                    { page = TvPage.DOWNLOADS }, { page = TvPage.LIBRARY }, { page = TvPage.EPG })
+                    { page = TvPage.DOWNLOADS }, { page = TvPage.LIBRARY }, { page = TvPage.EPG }, { page = TvPage.SETTINGS })
                 TvPage.LIVE -> UrlScreen("TV EN DIRECT", "Adresse d'un flux vidéo (HLS, MP4, etc.)",
                     mediaUrl, { mediaUrl = it }, "LIRE") {
                     if (mediaUrl.isNotBlank()) { playerUri = Uri.parse(mediaUrl.trim()); page = TvPage.PLAYER }
@@ -88,8 +91,9 @@ private fun AptvTvApp() {
                 TvPage.WEB -> WebScreen { uri -> playerUri = uri; page = TvPage.PLAYER }
                 TvPage.PLAYER -> {
                     val uri = playerUri
-                    if (uri != null) VideoScreen(uri) { player = it } else CenterMessage("Aucune vidéo sélectionnée")
+                    if (uri != null) VideoScreen(uri, onPlayer = { player = it }, onSettings = { page = TvPage.SETTINGS }) else CenterMessage("Aucune vidéo sélectionnée")
                 }
+                TvPage.SETTINGS -> TvPlayerSettingsScreen(onBack = { page = TvPage.HOME })
                 TvPage.DOWNLOADS -> DownloadsScreen(
                     context = context,
                     value = downloadUrl,
@@ -124,7 +128,7 @@ private fun AptvTvApp() {
 
 @Composable
 private fun HomeScreen(notice: String, onLive: () -> Unit, onWeb: () -> Unit, onPlayer: () -> Unit,
-    onUrl: (String) -> Unit, onDownloads: () -> Unit, onLibrary: () -> Unit, onEpg: () -> Unit) {
+    onUrl: (String) -> Unit, onDownloads: () -> Unit, onLibrary: () -> Unit, onEpg: () -> Unit, onSettings: () -> Unit) {
     var url by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(horizontal = 54.dp, vertical = 34.dp),
         verticalArrangement = Arrangement.SpaceBetween) {
@@ -138,6 +142,7 @@ private fun HomeScreen(notice: String, onLive: () -> Unit, onWeb: () -> Unit, on
                 TvAction("TV EN DIRECT", onLive, Modifier.weight(1f))
                 TvAction("FAWANEWS", onWeb, Modifier.weight(1f))
                 TvAction("VIDÉOS", onPlayer, Modifier.weight(1f))
+                TvAction("RÉGLAGES LECTEUR", onSettings, Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 TvAction("BIBLIOTHÈQUE TV", onLibrary, Modifier.weight(1f))
@@ -175,9 +180,26 @@ private fun UrlScreen(title: String, hint: String, value: String, onValue: (Stri
 }
 
 @Composable
-private fun VideoScreen(uri: Uri, onPlayer: (ExoPlayer) -> Unit) {
+private fun VideoScreen(uri: Uri, onPlayer: (ExoPlayer) -> Unit, onSettings: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val trackSelector = remember(context) { DefaultTrackSelector(context) }
+    val config = remember(context) { TvPlaybackConfig.read(context) }
+    val trackSelector = remember(context, config) {
+        DefaultTrackSelector(context).apply {
+            val builder = buildUponParameters()
+                .setMaxVideoSize(Int.MAX_VALUE, config.maxHeight)
+                .setMaxVideoBitrate(if (config.profile.maxBitrate > 0) config.profile.maxBitrate else Int.MAX_VALUE)
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !config.subtitlesEnabled)
+            if (config.audioLanguage.isNotBlank()) builder.setPreferredAudioLanguage(config.audioLanguage.trim())
+            if (config.subtitleLanguage.isNotBlank()) builder.setPreferredTextLanguage(config.subtitleLanguage.trim())
+            parameters = builder.build()
+        }
+    }
+    val loadControl = remember(config.profile) {
+        DefaultLoadControl.Builder()
+            .setBufferDurationsMs(config.profile.minBufferMs, config.profile.maxBufferMs,
+                config.profile.playbackBufferMs, config.profile.rebufferMs)
+            .build()
+    }
     val resumePrefs = remember(context) {
         context.getSharedPreferences("aptv_tv_playback", Context.MODE_PRIVATE)
     }
@@ -185,12 +207,14 @@ private fun VideoScreen(uri: Uri, onPlayer: (ExoPlayer) -> Unit) {
     val exo = remember(uri, trackSelector) {
         ExoPlayer.Builder(context)
             .setTrackSelector(trackSelector)
+            .setLoadControl(loadControl)
             .build()
             .apply {
                 setMediaItem(MediaItem.fromUri(uri))
                 prepare()
                 val savedPosition = resumePrefs.getLong(resumeKey, 0L)
                 if (savedPosition > 5_000L) seekTo(savedPosition)
+                setPlaybackParameters(PlaybackParameters(config.speed))
                 playWhenReady = true
             }
     }
@@ -205,17 +229,23 @@ private fun VideoScreen(uri: Uri, onPlayer: (ExoPlayer) -> Unit) {
             exo.release()
         }
     }
-    AndroidView(
-        factory = { ctx ->
-            PlayerView(ctx).apply {
-                this.player = exo
-                useController = true
-                keepScreenOn = true
-            }
-        },
-        modifier = Modifier.fillMaxSize(),
-        update = { view -> view.player = exo }
-    )
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onSettings) { Text("PARAMÈTRES DU LECTEUR") }
+        }
+        AndroidView(
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    this.player = exo
+                    useController = true
+                    keepScreenOn = true
+                }
+            },
+            modifier = Modifier.fillMaxSize().weight(1f),
+            update = { view -> view.player = exo }
+        )
+    }
 }
 
 private data class TvDownload(
