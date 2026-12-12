@@ -17,7 +17,7 @@ object DiagnosticsExport {
     private var loadStartedAt = 0L
     private var readyAt = 0L
 
-    fun initialize(context: Context) { appContext = context.applicationContext }
+    fun initialize(context: Context) { appContext = context.applicationContext; GitHubDiagnosticsReporter.uploadPending(context) }
 
     fun markLoad() { loadStartedAt = SystemClock.elapsedRealtime(); readyAt = 0L }
     fun markReady() {
@@ -40,7 +40,7 @@ object DiagnosticsExport {
                 depth++
             }
         }.take(12000)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(LAST_ERROR, trace).commit()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(LAST_ERROR, trace).commit()\n        GitHubDiagnosticsReporter.uploadPending(context)
     }
 
     fun recordFatal(context: Context, thread: Thread, throwable: Throwable) {
