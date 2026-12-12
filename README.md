@@ -2,7 +2,7 @@
 
 **APTV Ultimate** est une application Android personnelle qui réunit un navigateur Web et un lecteur vidéo basé sur AndroidX Media3 / ExoPlayer.
 
-> Version de travail : **2.6.0** — application en développement.
+> Version de travail : **2.7.0** — application en développement.
 
 ## Fonctionnalités présentes
 
@@ -14,6 +14,7 @@
 - Modes d’image Standard et Amélioré avec effets GPU Media3 (luminosité, contraste, saturation et rééchantillonnage Lanczos).
 - Détection des capacités mémoire, processeur et OpenGL pour désactiver les filtres sur les appareils modestes.
 - Reprise de lecture et mode Picture-in-Picture.
+- Interface Android TV / Google TV dédiée : lancement Leanback, bannière TV, mode paysage immersif, navigation télécommande avec focus visible et raccourcis grand format sur l’accueil.
 - Interface Compose adaptée aux téléphones et aux grands écrans Android TV / Google TV.
 - Sélecteur d’amélioration d’image accessible depuis le lecteur et ses commandes plein écran.
 - Google Cast / Chromecast via Media3 CastPlayer, avec transfert de lecture depuis le lecteur.
