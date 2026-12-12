@@ -32,7 +32,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusGroup
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
@@ -150,18 +149,18 @@ private fun HomeScreen(notice: String, onLive: () -> Unit, onWeb: () -> Unit, on
             .fillMaxSize()
             .verticalScroll(scrollState)
             .padding(horizontal = 54.dp, vertical = 34.dp),
-        verticalArrangement = Arrangement.spacedBy(28.dp)
+        verticalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("APTV  /  ULTIMATE TV", color = Color(0xFF42D6A4), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text("Votre espace vidéo", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Retrouvez vos contenus et vos outils sur grand écran.", color = Color(0xFFB8C5D8), fontSize = 18.sp)
+            Text("Votre espace vidéo", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Tout votre divertissement, au même endroit.", color = Color(0xFFB8C5D8), fontSize = 18.sp)
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("ACCÈS RAPIDE", color = Color(0xFF42D6A4), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
             Row(
-                modifier = Modifier.fillMaxWidth().focusGroup(),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 TvAction("TV EN DIRECT", onLive, Modifier.weight(1f))
@@ -174,7 +173,7 @@ private fun HomeScreen(notice: String, onLive: () -> Unit, onWeb: () -> Unit, on
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("BIBLIOTHÈQUE & OUTILS", color = Color(0xFF42D6A4), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
             Row(
-                modifier = Modifier.fillMaxWidth().focusGroup(),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 TvAction("BIBLIOTHÈQUE TV", onLibrary, Modifier.weight(1f))
@@ -186,7 +185,7 @@ private fun HomeScreen(notice: String, onLive: () -> Unit, onWeb: () -> Unit, on
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("OUVRIR UNE ADRESSE", color = Color(0xFF42D6A4), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
             Row(
-                modifier = Modifier.fillMaxWidth().focusGroup(),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -209,7 +208,7 @@ private fun HomeScreen(notice: String, onLive: () -> Unit, onWeb: () -> Unit, on
         Surface(
             modifier = Modifier.fillMaxWidth(),
             color = Color(0xFF111C2B),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(16.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF263B52))
         ) {
             Text(
@@ -237,7 +236,7 @@ private fun TvAction(
     Button(
         onClick = onClick,
         modifier = modifier
-            .height(72.dp)
+            .height(78.dp)
             .bringIntoViewRequester(bringIntoView)
             .onFocusChanged { state ->
                 focused = state.isFocused
