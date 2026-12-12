@@ -3,10 +3,12 @@ package com.aptv.tv
 import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
+import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
 import android.webkit.WebView
+import android.webkit.URLUtil
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -16,9 +18,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -81,21 +86,33 @@ private fun AptvTvApp() {
                     val uri = playerUri
                     if (uri != null) VideoScreen(uri) { player = it } else CenterMessage("Aucune vidéo sélectionnée")
                 }
-                TvPage.DOWNLOADS -> DownloadsScreen(downloadUrl, { downloadUrl = it }, notice) {
-                    val raw = downloadUrl.trim()
-                    if (raw.startsWith("https://") || raw.startsWith("http://")) {
-                        try {
-                            val req = DownloadManager.Request(Uri.parse(raw))
-                                .setTitle("Téléchargement APTV")
-                                .setDescription("Enregistrement sur la télévision")
-                                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                                .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS,
-                                    "aptv-" + System.currentTimeMillis() + ".download")
-                            (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
-                            notice = "Téléchargement ajouté à la file."
-                        } catch (e: Exception) { notice = "Échec : " + (e.message ?: "erreur inconnue") }
-                    } else notice = "Adresse HTTP ou HTTPS requise."
-                }
+                TvPage.DOWNLOADS -> DownloadsScreen(
+                    context = context,
+                    value = downloadUrl,
+                    onValue = { downloadUrl = it },
+                    notice = notice,
+                    onDownload = {
+                        val raw = downloadUrl.trim()
+                        if (raw.startsWith("https://") || raw.startsWith("http://")) {
+                            try {
+                                val uri = Uri.parse(raw)
+                                val fileName = URLUtil.guessFileName(raw, null, null)
+                                    .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                                val req = DownloadManager.Request(uri)
+                                    .setTitle(fileName)
+                                    .setDescription("Téléchargement APTV")
+                                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                    .setAllowedOverMetered(true)
+                                    .setAllowedOverRoaming(false)
+                                    .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS,
+                                        "aptv-" + System.currentTimeMillis() + "-" + fileName)
+                                (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
+                                notice = "Téléchargement ajouté à la file."
+                            } catch (e: Exception) { notice = "Échec : " + (e.message ?: "erreur inconnue") }
+                        } else notice = "Adresse HTTP ou HTTPS requise."
+                    },
+                    onPlay = { uri -> playerUri = uri; page = TvPage.PLAYER }
+                )
             }
         }
     }
@@ -194,20 +211,108 @@ private fun VideoScreen(uri: Uri, onPlayer: (ExoPlayer) -> Unit) {
     )
 }
 
+private data class TvDownload(
+    val id: Long,
+    val title: String,
+    val status: Int,
+    val downloaded: Long,
+    val total: Long,
+    val localUri: String?
+)
+
 @Composable
-private fun DownloadsScreen(value: String, onValue: (String) -> Unit, notice: String, onDownload: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(48.dp), verticalArrangement = Arrangement.Center) {
-        Text("TÉLÉCHARGEMENTS", fontSize = 34.sp, fontWeight = FontWeight.Bold)
+private fun DownloadsScreen(
+    context: Context,
+    value: String,
+    onValue: (String) -> Unit,
+    notice: String,
+    onDownload: () -> Unit,
+    onPlay: (Uri) -> Unit
+) {
+    val manager = remember { context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager }
+    var downloads by remember { mutableStateOf(emptyList<TvDownload>()) }
+
+    LaunchedEffect(manager) {
+        while (true) {
+            val result = mutableListOf<TvDownload>()
+            var cursor: Cursor? = null
+            try {
+                cursor = manager.query(DownloadManager.Query())
+                cursor?.use { c ->
+                    val idCol = c.getColumnIndex(DownloadManager.COLUMN_ID)
+                    val titleCol = c.getColumnIndex(DownloadManager.COLUMN_TITLE)
+                    val statusCol = c.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                    val soFarCol = c.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                    val totalCol = c.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                    val uriCol = c.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI)
+                    while (c.moveToNext()) {
+                        result.add(TvDownload(
+                            id = c.getLong(idCol),
+                            title = if (titleCol >= 0) c.getString(titleCol) ?: "Fichier vidéo" else "Fichier vidéo",
+                            status = c.getInt(statusCol),
+                            downloaded = c.getLong(soFarCol),
+                            total = c.getLong(totalCol),
+                            localUri = if (uriCol >= 0) c.getString(uriCol) else null
+                        ))
+                    }
+                }
+            } catch (_: Exception) { }
+            downloads = result
+            delay(1200)
+        }
+    }
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 44.dp, vertical = 26.dp)) {
+        Text("TÉLÉCHARGEMENTS", fontSize = 32.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text("Les fichiers sont enregistrés dans l'espace privé APTV de la télévision.",
+            color = Color.LightGray, fontSize = 16.sp)
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedTextField(value, onValue, modifier = Modifier.weight(1f), singleLine = true,
+                label = { Text("Adresse directe du fichier vidéo") })
+            TvAction("TÉLÉCHARGER", onDownload, Modifier.width(190.dp))
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(notice, color = Color(0xFF42D6A4), fontSize = 14.sp)
         Spacer(Modifier.height(12.dp))
-        Text("Télécharge les fichiers vidéo dont tu disposes des droits. Ils sont enregistrés dans l'espace privé APTV de la télévision.",
-            color = Color.LightGray, fontSize = 17.sp)
-        Spacer(Modifier.height(24.dp))
-        OutlinedTextField(value, onValue, modifier = Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text("Adresse directe du fichier vidéo") })
-        Spacer(Modifier.height(18.dp))
-        TvAction("DÉMARRER LE TÉLÉCHARGEMENT", onDownload, Modifier.width(340.dp))
-        Spacer(Modifier.height(18.dp))
-        Text(notice, color = Color(0xFF42D6A4), fontSize = 16.sp)
+        if (downloads.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("Aucun téléchargement pour le moment.", color = Color.LightGray, fontSize = 20.sp)
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(downloads, key = { it.id }) { item ->
+                    val fraction = if (item.total > 0) (item.downloaded.toFloat() / item.total).coerceIn(0f, 1f) else 0f
+                    val stateText = when (item.status) {
+                        DownloadManager.STATUS_PENDING -> "En attente"
+                        DownloadManager.STATUS_RUNNING -> "Téléchargement : ${(fraction * 100).toInt()} %"
+                        DownloadManager.STATUS_PAUSED -> "En pause par le gestionnaire Android"
+                        DownloadManager.STATUS_SUCCESSFUL -> "Terminé"
+                        DownloadManager.STATUS_FAILED -> "Échec du téléchargement"
+                        else -> "État inconnu"
+                    }
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151E2D))) {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(item.title, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                Spacer(Modifier.height(5.dp))
+                                Text(stateText, color = Color.LightGray, fontSize = 13.sp)
+                                if (item.status == DownloadManager.STATUS_RUNNING || item.status == DownloadManager.STATUS_PENDING) {
+                                    Spacer(Modifier.height(6.dp))
+                                    LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+                                }
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            if (item.status == DownloadManager.STATUS_SUCCESSFUL && !item.localUri.isNullOrBlank()) {
+                                TextButton(onClick = { onPlay(Uri.parse(item.localUri)) }) { Text("LIRE") }
+                            }
+                            TextButton(onClick = { manager.remove(item.id) }) { Text("SUPPRIMER") }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
