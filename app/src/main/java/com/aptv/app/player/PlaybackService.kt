@@ -84,9 +84,10 @@ class PlaybackService : MediaSessionService() {
         mediaSession?.release()
         mediaSession = null
 
-        castPlayer?.release()
-        castPlayer = null
-        if (::exoPlayer.isInitialized) {
+        if (castPlayer != null) {
+            castPlayer?.release()
+            castPlayer = null
+        } else if (::exoPlayer.isInitialized) {
             exoPlayer.release()
         }
 
