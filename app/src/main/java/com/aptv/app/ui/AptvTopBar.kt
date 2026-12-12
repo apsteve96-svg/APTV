@@ -26,6 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -75,7 +78,11 @@ fun AptvTopBar(
     selected: Int,
     onSelect: (Int) -> Unit,
     tvMode: Boolean = false
-) {
+ ) {
+    val initialFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(tvMode) {
+        if (tvMode) initialFocusRequester.requestFocus()
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -110,7 +117,8 @@ fun AptvTopBar(
                     label = label,
                     selected = index == selected,
                     onClick = { onSelect(index) },
-                    tvMode = tvMode
+                    tvMode = tvMode,
+                    focusRequester = if (tvMode && index == 0) initialFocusRequester else null
                 )
             }
         }
@@ -118,7 +126,7 @@ fun AptvTopBar(
 }
 
 @Composable
-private fun AptvNavItem(label: String, selected: Boolean, onClick: () -> Unit, tvMode: Boolean) {
+private fun AptvNavItem(label: String, selected: Boolean, onClick: () -> Unit, tvMode: Boolean, focusRequester: FocusRequester?) {
     var focused by remember { mutableStateOf(false) }
     val background by animateColorAsState(
         targetValue = when {
@@ -139,6 +147,7 @@ private fun AptvNavItem(label: String, selected: Boolean, onClick: () -> Unit, t
                 shape = shape
             )
             .onFocusChanged { focused = it.isFocused }
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .graphicsLayer {
                 val scale = if (focused && tvMode) 1.06f else 1f
                 scaleX = scale
