@@ -13,19 +13,19 @@ object DiagnosticsExport {
     private const val PREFS = "aptv_crash_diagnostics"
     private const val LAST_ERROR = "last_error"
     private const val LAST_CRASH = "last_crash"
+    @Volatile private var appContext: Context? = null
     private var loadStartedAt = 0L
     private var readyAt = 0L
 
-    fun markLoad() {
-        loadStartedAt = SystemClock.elapsedRealtime()
-        readyAt = 0L
-    }
+    fun initialize(context: Context) { appContext = context.applicationContext }
 
+    fun markLoad() { loadStartedAt = SystemClock.elapsedRealtime(); readyAt = 0L }
     fun markReady() {
         if (loadStartedAt > 0L && readyAt == 0L) readyAt = SystemClock.elapsedRealtime()
     }
 
     fun recordThrowable(context: Context, source: String, throwable: Throwable) {
+        initialize(context)
         val trace = buildString {
             appendLine("Source: $source")
             appendLine("Type: ${throwable.javaClass.name}")
@@ -40,11 +40,11 @@ object DiagnosticsExport {
                 depth++
             }
         }.take(12000)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(LAST_ERROR, trace).commit()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(LAST_ERROR, trace).commit()
     }
 
     fun recordFatal(context: Context, thread: Thread, throwable: Throwable) {
+        initialize(context)
         val trace = buildString {
             appendLine("THREAD: ${thread.name}")
             appendLine("TYPE: ${throwable.javaClass.name}")
@@ -59,26 +59,22 @@ object DiagnosticsExport {
                 depth++
             }
         }.take(16000)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(LAST_CRASH, trace).commit()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(LAST_CRASH, trace).commit()
     }
 
-    private fun startupMs(): Long? =
-        if (readyAt > 0L && loadStartedAt > 0L) readyAt - loadStartedAt else null
+    private fun startupMs(): Long? = if (readyAt > 0L && loadStartedAt > 0L) readyAt - loadStartedAt else null
 
-    private fun maskUrl(url: String): String {
-        return try {
-            val uri = Uri.parse(url)
-            val base = (uri.scheme ?: "?") + "://" + (uri.host ?: "?") + (uri.path ?: "")
-            if (uri.query.isNullOrEmpty()) base else "$base ?[parametres masques]"
-        } catch (_: Exception) { "[adresse illisible]" }
-    }
+    private fun maskUrl(url: String): String = try {
+        val uri = Uri.parse(url)
+        val base = (uri.scheme ?: "?") + "://" + (uri.host ?: "?") + (uri.path ?: "")
+        if (uri.query.isNullOrEmpty()) base else "$base ?[parametres masques]"
+    } catch (_: Exception) { "[adresse illisible]" }
 
-    fun build(player: Player?, d: StreamDiagnostics, error: String?, profile: String, context: Context? = null): String {
+    fun build(player: Player?, d: StreamDiagnostics, error: String?, profile: String): String {
         val url = player?.currentMediaItem?.mediaId.orEmpty()
         val errorName = player?.playerError?.errorCodeName
         val startup = startupMs()?.let { "$it ms" } ?: "non mesure"
-        val saved = context?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val saved = appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return buildString {
             appendLine("APTV - diagnostic")
             appendLine("Flux : " + if (url.startsWith("http")) maskUrl(url) else "aucun")
@@ -93,12 +89,10 @@ object DiagnosticsExport {
             appendLine("Demarrage mesure : $startup")
             if (errorName != null || error != null) appendLine("Erreur lecteur : ${errorName ?: ""} ${error ?: ""}")
             appendLine("Appareil : ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
-            val fatal = saved?.getString(LAST_CRASH, null)
-            val media = saved?.getString(LAST_ERROR, null)
             appendLine("\n--- DERNIER PLANTAGE FATAL ---")
-            appendLine(fatal ?: "Aucun plantage Java fatal capture.")
+            appendLine(saved?.getString(LAST_CRASH, null) ?: "Aucun plantage Java fatal capture.")
             appendLine("\n--- DERNIERE ERREUR DU LECTEUR ---")
-            appendLine(media ?: "Aucune erreur du lecteur enregistree.")
+            appendLine(saved?.getString(LAST_ERROR, null) ?: "Aucune erreur du lecteur enregistree.")
         }
     }
 
