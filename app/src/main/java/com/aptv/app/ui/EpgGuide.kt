@@ -3,6 +3,8 @@ package com.aptv.app.ui
 import android.content.Context
 import android.util.Xml
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -84,9 +86,20 @@ private suspend fun downloadXmlTv(address: String): List<TvProgram> = withContex
         }
         val xml = if (address.substringBefore("?").endsWith(".gz", true) ||
             (raw.size > 2 && raw[0] == 0x1f.toByte() && raw[1] == 0x8b.toByte())) {
-            GZIPInputStream(raw.inputStream()).use { it.readBytes() }
+            GZIPInputStream(raw.inputStream()).use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > 80 * 1024 * 1024) error("Le guide décompressé dépasse 80 Mo.")
+                    out.write(buffer, 0, count)
+                }
+                out.toByteArray()
+            }
         } else raw
-        if (xml.size > 80 * 1024 * 1024) error("Le guide décompressé dépasse 80 Mo.")
         val parser = Xml.newPullParser()
         parser.setInput(xml.inputStream(), "UTF-8")
         val programs = ArrayList<TvProgram>()
@@ -187,7 +200,7 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>) {
                     }
                 }
                 if (visible.isEmpty()) Text("Aucun programme correspondant aux chaînes actuellement chargées. Vérifiez les identifiants tvg-id de la playlist et du guide.", color = Color(0xFFFFCC80), fontSize = 12.sp)
-                Column(modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     visible.take(100).forEach { (channel, program) ->
                         val isLive = program.start <= now && program.stop > now
                         Column(Modifier.fillMaxWidth().background(Color(0xFF1B2A47), RoundedCornerShape(9.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
