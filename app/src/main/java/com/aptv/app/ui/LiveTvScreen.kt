@@ -52,6 +52,8 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
+import com.aptv.app.i18n.AppLanguage
+import com.aptv.app.i18n.tr
 
 private data class LiveChannel(
     val name: String,
@@ -193,7 +195,7 @@ private suspend fun downloadPlaylist(address: String): List<LiveChannel> =
     }
 
 @Composable
-fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false) {
+fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language: AppLanguage = AppLanguage.FRENCH) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val savedReceiver = remember { LiveTvStore.get(context, "receiver") }
@@ -280,13 +282,13 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false) {
         modifier = Modifier.fillMaxSize().background(Color(0xFF070B16)).verticalScroll(rememberScrollState()).padding(if (tvMode) 32.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(if (tvMode) 18.dp else 12.dp)
     ) {
-        Text("TÉLÉVISION EN DIRECT", color = Color(0xFF19D4C5), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Text("Télévision par Internet", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        Text(tr(language, "live_tv_title"), color = Color(0xFF19D4C5), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(tr(language, "internet_tv"), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
         Text("Accédez aux flux publics disponibles sur Internet. La disponibilité dépend du diffuseur et du pays ; certaines chaînes peuvent être géobloquées ou momentanément hors ligne.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
 
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121D32))) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("1 · Chaînes publiques par pays", color = Color.White, fontWeight = FontWeight.Bold)
+                Text(tr(language, "public_channels"), color = Color.White, fontWeight = FontWeight.Bold)
                 Text("Listes publiques IPTV-ORG : sélectionnez un pays pour charger ses chaînes gratuites publiquement référencées.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -316,7 +318,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false) {
                 )
                 Button(onClick = { load(playlistUrl) }, enabled = !loading && playlistUrl.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
                     if (loading) CircularProgressIndicator()
-                    else Text("Charger les chaînes")
+                    else Text(tr(language, "load_channels"))
                 }
                 OutlinedTextField(
                     value = playlistName,
@@ -350,7 +352,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false) {
                             TextButton(onClick = {
                                 savedPlaylists = savedPlaylists.filterNot { it.url == saved.url }
                                 LiveTvStore.writePlaylists(context, savedPlaylists)
-                            }) { Text("Retirer", color = Color(0xFFFF8A80), fontSize = 10.sp) }
+                            }) { Text(tr(language, "remove"), color = Color(0xFFFF8A80), fontSize = 10.sp) }
                         }
                     }
                 }
@@ -383,7 +385,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false) {
                         val base = receiver.trim().trimEnd('/')
                         LiveTvStore.save(context, mapOf("receiver" to base))
                         message = "Adresse du récepteur enregistrée."
-                    }) { Text("Enregistrer") }
+                    }) { Text(tr(language, "save")) }
                 }
             }
         }
@@ -401,10 +403,10 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false) {
             )
         }
         if (channels.isNotEmpty() || favorites.isNotEmpty() || recent.isNotEmpty()) {
-            Text("MA BIBLIOTHÈQUE TV", color = Color(0xFF19D4C5), fontWeight = FontWeight.Bold)
+            Text(tr(language, "my_tv_library"), color = Color(0xFF19D4C5), fontWeight = FontWeight.Bold)
             Text("Favoris et historique sont conservés sur cet appareil, même après fermeture de l’application.", color = Color(0xFF9AA8BB), fontSize = 11.sp)
             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("Toutes", "Favoris", "Historique").forEach { tab ->
+                listOf(tr(language, "all"), "Favoris", tr(language, "history")).forEach { tab ->
                     TextButton(onClick = { libraryTab = tab; selectedGroup = "Toutes" }) {
                         Text(if (libraryTab == tab) "• $tab" else tab, color = if (libraryTab == tab) Color(0xFF19D4C5) else Color.White)
                     }
@@ -418,7 +420,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false) {
                 },
                 color = Color.White, fontWeight = FontWeight.Bold
             )
-            OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Rechercher une chaîne") })
+            OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr(language, "search_channel")) })
             if (libraryTab == "Toutes") Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -434,7 +436,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false) {
                     when (libraryTab) {
                         "Favoris" -> "Aucun favori pour le moment. Ouvrez Toutes et appuyez sur ☆ sur une chaîne."
                         "Historique" -> "Votre historique apparaîtra ici après votre première lecture."
-                        else -> "Aucune chaîne ne correspond à votre recherche dans cette catégorie."
+                        else -> tr(language, "no_channels")
                     },
                     color = Color(0xFF9AA8BB), fontSize = 12.sp
                 )
