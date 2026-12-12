@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class TvPage { HOME, LIVE, WEB, PLAYER, DOWNLOADS }
+private enum class TvPage { HOME, LIVE, LIBRARY, WEB, PLAYER, DOWNLOADS }
 
 @Composable
 private fun AptvTvApp() {
@@ -77,12 +77,13 @@ private fun AptvTvApp() {
             when (page) {
                 TvPage.HOME -> HomeScreen(notice, { page = TvPage.LIVE }, { page = TvPage.WEB },
                     { picker.launch(arrayOf("video/*")) }, { mediaUrl = it; playerUri = Uri.parse(it); page = TvPage.PLAYER },
-                    { page = TvPage.DOWNLOADS })
+                    { page = TvPage.DOWNLOADS }, { page = TvPage.LIBRARY })
                 TvPage.LIVE -> UrlScreen("TV EN DIRECT", "Adresse d'un flux vidéo (HLS, MP4, etc.)",
                     mediaUrl, { mediaUrl = it }, "LIRE") {
                     if (mediaUrl.isNotBlank()) { playerUri = Uri.parse(mediaUrl.trim()); page = TvPage.PLAYER }
                     else notice = "Saisis d'abord l'adresse du flux."
                 }
+                TvPage.LIBRARY -> TvLiveLibraryScreen { uri -> playerUri = uri; page = TvPage.PLAYER }
                 TvPage.WEB -> WebScreen()
                 TvPage.PLAYER -> {
                     val uri = playerUri
@@ -122,7 +123,7 @@ private fun AptvTvApp() {
 
 @Composable
 private fun HomeScreen(notice: String, onLive: () -> Unit, onWeb: () -> Unit, onPlayer: () -> Unit,
-    onUrl: (String) -> Unit, onDownloads: () -> Unit) {
+    onUrl: (String) -> Unit, onDownloads: () -> Unit, onLibrary: () -> Unit) {
     var url by remember { mutableStateOf("") }
     Column(Modifier.fillMaxSize().padding(horizontal = 54.dp, vertical = 34.dp),
         verticalArrangement = Arrangement.SpaceBetween) {
@@ -138,6 +139,7 @@ private fun HomeScreen(notice: String, onLive: () -> Unit, onWeb: () -> Unit, on
                 TvAction("VIDÉOS", onPlayer, Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                TvAction("BIBLIOTHÈQUE TV", onLibrary, Modifier.weight(1f))
                 TvAction("TÉLÉCHARGEMENTS", onDownloads, Modifier.weight(1f))
                 OutlinedTextField(url, { url = it }, modifier = Modifier.weight(2f), label = { Text("Adresse vidéo ou flux") }, singleLine = true)
                 TvAction("OUVRIR", { if (url.isNotBlank()) onUrl(url.trim()) }, Modifier.weight(1f))
