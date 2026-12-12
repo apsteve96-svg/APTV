@@ -32,6 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusable
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
@@ -63,7 +64,22 @@ private enum class TvPage { HOME, LIVE, LIBRARY, EPG, WEB, PLAYER, DOWNLOADS, SE
 private fun AptvTvApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     var page by remember { mutableStateOf(TvPage.HOME) }
-    var settingsReturnPage by remember { mutableStateOf(TvPage.HOME) }
+    val pageHistory = remember { mutableStateListOf(TvPage.HOME) }
+
+    fun navigate(target: TvPage) {
+        if (pageHistory.lastOrNull() != target) pageHistory.add(target)
+        page = target
+    }
+
+    fun goBack() {
+        if (pageHistory.size > 1) {
+            val leaving = pageHistory.removeAt(pageHistory.lastIndex)
+            if (leaving == TvPage.PLAYER) player?.pause()
+            page = pageHistory.last()
+        } else {
+            page = TvPage.HOME
+        }
+    }
     var mediaUrl by remember { mutableStateOf("") }
     var downloadUrl by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("Prêt") }
@@ -73,13 +89,12 @@ private fun AptvTvApp() {
         if (uri != null) {
             try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
             playerUri = uri
-            page = TvPage.PLAYER
+            navigate(TvPage.PLAYER)
         }
     }
 
-    BackHandler(enabled = page != TvPage.HOME) {
-        if (page == TvPage.PLAYER) player?.pause()
-        page = if (page == TvPage.SETTINGS) settingsReturnPage else TvPage.HOME
+    BackHandler(enabled = pageHistory.size > 1) {
+        goBack()
     }
 
     MaterialTheme(colorScheme = darkColorScheme(
@@ -88,22 +103,22 @@ private fun AptvTvApp() {
     )) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF090E18)) {
             when (page) {
-                TvPage.HOME -> HomeScreen(notice, { page = TvPage.LIVE }, { page = TvPage.WEB },
-                    { picker.launch(arrayOf("video/*")) }, { mediaUrl = it; playerUri = Uri.parse(it); page = TvPage.PLAYER },
-                    { page = TvPage.DOWNLOADS }, { page = TvPage.LIBRARY }, { page = TvPage.EPG }, { settingsReturnPage = TvPage.HOME; page = TvPage.SETTINGS })
+                TvPage.HOME -> HomeScreen(notice, { navigate(TvPage.LIVE) }, { navigate(TvPage.WEB) },
+                    { picker.launch(arrayOf("video/*")) }, { mediaUrl = it; playerUri = Uri.parse(it); navigate(TvPage.PLAYER) },
+                    { navigate(TvPage.DOWNLOADS) }, { navigate(TvPage.LIBRARY) }, { navigate(TvPage.EPG) }, { navigate(TvPage.SETTINGS) })
                 TvPage.LIVE -> UrlScreen("TV EN DIRECT", "Adresse d'un flux vidéo (HLS, MP4, etc.)",
                     mediaUrl, { mediaUrl = it }, "LIRE") {
-                    if (mediaUrl.isNotBlank()) { playerUri = Uri.parse(mediaUrl.trim()); page = TvPage.PLAYER }
+                    if (mediaUrl.isNotBlank()) { playerUri = Uri.parse(mediaUrl.trim()); navigate(TvPage.PLAYER) }
                     else notice = "Saisis d'abord l'adresse du flux."
                 }
-                TvPage.LIBRARY -> TvLiveLibraryScreen { uri -> playerUri = uri; page = TvPage.PLAYER }
-                TvPage.EPG -> TvEpgScreen(onPlay = { uri -> playerUri = uri; page = TvPage.PLAYER })
-                TvPage.WEB -> WebScreen { uri -> playerUri = uri; page = TvPage.PLAYER }
+                TvPage.LIBRARY -> TvLiveLibraryScreen { uri -> playerUri = uri; navigate(TvPage.PLAYER) }
+                TvPage.EPG -> TvEpgScreen(onPlay = { uri -> playerUri = uri; navigate(TvPage.PLAYER) })
+                TvPage.WEB -> WebScreen { uri -> playerUri = uri; navigate(TvPage.PLAYER) }
                 TvPage.PLAYER -> {
                     val uri = playerUri
-                    if (uri != null) VideoScreen(uri, onPlayer = { player = it }, onSettings = { settingsReturnPage = TvPage.PLAYER; page = TvPage.SETTINGS }) else CenterMessage("Aucune vidéo sélectionnée")
+                    if (uri != null) VideoScreen(uri, onPlayer = { player = it }, onSettings = { navigate(TvPage.SETTINGS) }) else CenterMessage("Aucune vidéo sélectionnée")
                 }
-                TvPage.SETTINGS -> TvPlayerSettingsScreen(onBack = { page = settingsReturnPage })
+                TvPage.SETTINGS -> TvPlayerSettingsScreen(onBack = { goBack() })
                 TvPage.DOWNLOADS -> DownloadsScreen(
                     context = context,
                     value = downloadUrl,
@@ -129,7 +144,7 @@ private fun AptvTvApp() {
                             } catch (e: Exception) { notice = "Échec : " + (e.message ?: "erreur inconnue") }
                         } else notice = "Adresse HTTP ou HTTPS requise."
                     },
-                    onPlay = { uri -> playerUri = uri; page = TvPage.PLAYER }
+                    onPlay = { uri -> playerUri = uri; navigate(TvPage.PLAYER) }
                 )
             }
         }
