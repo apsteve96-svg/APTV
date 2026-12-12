@@ -7,6 +7,8 @@ import android.os.Build
 import android.util.Rational
 
 import android.content.ComponentName
+import android.content.pm.PackageManager
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import java.util.concurrent.Executor
 import androidx.media3.common.MediaItem
@@ -113,6 +115,12 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val television = packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+        if (television) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        }
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -137,6 +145,7 @@ private enum class AppPage {
 @Composable
 private fun APTVApp() {
     val context = LocalContext.current
+    val tvMode = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
 
     val sessionToken = remember(context) {
         SessionToken(context, ComponentName(context, PlaybackService::class.java))
@@ -242,6 +251,7 @@ private fun APTVApp() {
                         AppPage.LIVE_TV -> 3
                         AppPage.SETTINGS -> 4
                     },
+                    tvMode = tvMode,
                     onSelect = { index ->
                         page = when (index) {
                             0 -> AppPage.HOME
@@ -292,7 +302,9 @@ private fun APTVApp() {
                     onPlayVideo = { video ->
                         selectedVideo = video
                         page = AppPage.PLAYER
-                    }
+                    },
+                    onOpenLiveTv = { page = AppPage.LIVE_TV },
+                    tvMode = tvMode
                 )
 
                 AppPage.BROWSER -> Unit
