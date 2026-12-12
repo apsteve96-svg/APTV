@@ -1,7 +1,7 @@
 # APTV Ultimate — État du projet
 
 - Application ID : `com.aptv.app`
-- Version du code : `2.4.0` (versionCode 6)
+- Version du code : `2.5.0` (versionCode 7)
 - Branche principale : `main`
 - Android minimum : API 24
 - Android cible : API 36
@@ -22,6 +22,7 @@
 - Découverte DLNA / UPnP et transfert d'URL média vers un appareil compatible.
 - TV Direct : import M3U/M3U8, catalogues publics IPTV-ORG par pays/région, recherche, catégories et lecture Media3.
 - Import des bouquets d'un récepteur Enigma2/OpenWebif sur le même réseau local.
+- Guide EPG XMLTV : import XML et XML.GZ, association des programmes aux chaînes par `tvg-id` puis nom, émissions en cours / suivantes, descriptions et progression.
 - Compilation APK automatisée par GitHub Actions.
 
 ## Limites à connaître
@@ -47,7 +48,7 @@
 1. Ajouter des tests unitaires du parseur M3U et des tests d'intégration du lecteur.
 2. Ajouter une base locale Room pour les chaînes favorites, playlists et historique TV.
 3. Ajouter un contrôle de disponibilité des chaînes avec cache et sans bloquer l'interface.
-4. Ajouter un guide électronique des programmes (EPG XMLTV) lorsque les sources le fournissent.
+4. Ajouter le rafraîchissement planifié et le cache local du guide EPG, avec une gestion des sources XMLTV multiples.
 5. Ajouter une interface Android TV complète, navigable à la télécommande.
 6. Ajouter une page de diagnostic réseau : débit, latence, erreurs HTTP et état du lecteur.
 7. Ajouter une gestion explicite des permissions et de la confidentialité pour l'historique et les données locales.
