@@ -108,6 +108,15 @@ object GitHubDiagnosticsReporter {
         }.start()
     }
 
+    private fun redactSensitiveData(value: String): String {
+        var safe = value
+        safe = Regex("(?i)(https?://[^\\s?\\\"']+)\\?[^\\s\\\"']+")
+            .replace(safe) { "${it.groupValues[1]}?[parametres masques]" }
+        safe = Regex("(?i)(authorization|bearer|access[_-]?token|refresh[_-]?token|api[_-]?key|password|secret)(\\s*[:=]\\s*)[^\\s,;]+")
+            .replace(safe) { "${it.groupValues[1]}${it.groupValues[2]}[masque]" }
+        return safe
+    }
+
     private fun createIssue(token: String, title: String, body: String): Boolean = runCatching {
         val connection = (URL("https://api.github.com/repos/$REPOSITORY/issues").openConnection() as HttpURLConnection)
         try {
@@ -119,7 +128,7 @@ object GitHubDiagnosticsReporter {
             connection.setRequestProperty("Authorization", "Bearer $token")
             connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            val json = JSONObject().put("title", title).put("body", body)
+            val json = JSONObject().put("title", title).put("body", redactSensitiveData(body))
             OutputStreamWriter(connection.outputStream, "UTF-8").use { it.write(json.toString()) }
             connection.responseCode in 200..299
         } finally {
