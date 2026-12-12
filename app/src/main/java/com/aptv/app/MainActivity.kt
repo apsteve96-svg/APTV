@@ -17,7 +17,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.aptv.app.player.PlaybackService
 
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -62,7 +62,7 @@ private val AppAccent = Color(0xFF1685FF)
 private val AppText = Color(0xFFFFFFFF)
 private val AppMuted = Color(0xFF9AA8BB)
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     private var pipEnabled = false
 
