@@ -58,6 +58,7 @@ class PlaybackService : MediaSessionService() {
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                DiagnosticsExport.recordThrowable(this@PlaybackService, "Media3 onPlayerError: ${error.errorCodeName}", error)
                 val networkFailure = generateSequence(error as Throwable?) { it.cause }
                     .any { it is IOException }
                 if (!SettingsRepository.load(this@PlaybackService).automaticReconnect ||
