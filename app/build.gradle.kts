@@ -60,6 +60,8 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-dash:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
     implementation("androidx.media3:media3-session:1.11.1")
+    implementation("androidx.media3:media3-cast:1.11.1")
+    implementation("com.github.yinnho:UPnPCast:v1.3.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
