@@ -153,15 +153,18 @@ private fun UrlScreen(title: String, hint: String, value: String, onValue: (Stri
 
 @Composable
 private fun WebScreen() {
-    AndroidView(Modifier.fillMaxSize(), factory = { ctx ->
-        WebView(ctx).apply {
-            webViewClient = WebViewClient()
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.mediaPlaybackRequiresUserGesture = false
-            loadUrl("http://fawanews.sc")
-        }
-    })
+    AndroidView(
+        factory = { ctx ->
+            WebView(ctx).apply {
+                webViewClient = WebViewClient()
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                settings.mediaPlaybackRequiresUserGesture = false
+                loadUrl("http://fawanews.sc")
+            }
+        },
+        modifier = Modifier.fillMaxSize()
+    )
 }
 
 @Composable
@@ -178,9 +181,17 @@ private fun VideoScreen(uri: Uri, onPlayer: (ExoPlayer) -> Unit) {
         onPlayer(exo)
         onDispose { exo.release() }
     }
-    AndroidView(Modifier.fillMaxSize(), factory = { ctx ->
-        PlayerView(ctx).apply { player = exo; useController = true; keepScreenOn = true }
-    }, update = { it.player = exo })
+    AndroidView(
+        factory = { ctx ->
+            PlayerView(ctx).apply {
+                this.player = exo
+                useController = true
+                keepScreenOn = true
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+        update = { view -> view.player = exo }
+    )
 }
 
 @Composable
