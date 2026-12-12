@@ -16,7 +16,11 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -25,8 +29,12 @@ import androidx.compose.material3.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusGroup
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -133,37 +141,128 @@ private fun AptvTvApp() {
 private fun HomeScreen(notice: String, onLive: () -> Unit, onWeb: () -> Unit, onPlayer: () -> Unit,
     onUrl: (String) -> Unit, onDownloads: () -> Unit, onLibrary: () -> Unit, onEpg: () -> Unit, onSettings: () -> Unit) {
     var url by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().padding(horizontal = 54.dp, vertical = 34.dp),
-        verticalArrangement = Arrangement.SpaceBetween) {
-        Column {
-            Text("APTV", color = Color(0xFF42D6A4), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text("ULTIMATE TV", color = Color.White, fontSize = 44.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Votre espace vidéo, directement sur grand écran.", color = Color.LightGray, fontSize = 18.sp)
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val addressBringIntoView = remember { BringIntoViewRequester() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(scrollState)
+            .padding(horizontal = 54.dp, vertical = 34.dp),
+        verticalArrangement = Arrangement.spacedBy(28.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("APTV  /  ULTIMATE TV", color = Color(0xFF42D6A4), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Votre espace vidéo", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Retrouvez vos contenus et vos outils sur grand écran.", color = Color(0xFFB8C5D8), fontSize = 18.sp)
         }
+
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("ACCÈS RAPIDE", color = Color(0xFF42D6A4), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+            Row(
+                modifier = Modifier.fillMaxWidth().focusGroup(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
                 TvAction("TV EN DIRECT", onLive, Modifier.weight(1f))
-                TvAction("FAWANEWS", onWeb, Modifier.weight(1f))
+                TvAction("FAWANEWS", onWeb, Modifier.weight(1f), highlighted = true)
                 TvAction("VIDÉOS", onPlayer, Modifier.weight(1f))
                 TvAction("RÉGLAGES LECTEUR", onSettings, Modifier.weight(1f))
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text("BIBLIOTHÈQUE & OUTILS", color = Color(0xFF42D6A4), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+            Row(
+                modifier = Modifier.fillMaxWidth().focusGroup(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
                 TvAction("BIBLIOTHÈQUE TV", onLibrary, Modifier.weight(1f))
                 TvAction("GUIDE TV / EPG", onEpg, Modifier.weight(1f))
                 TvAction("TÉLÉCHARGEMENTS", onDownloads, Modifier.weight(1f))
-                OutlinedTextField(url, { url = it }, modifier = Modifier.weight(2f), label = { Text("Adresse vidéo ou flux") }, singleLine = true)
-                TvAction("OUVRIR", { if (url.isNotBlank()) onUrl(url.trim()) }, Modifier.weight(1f))
             }
         }
-        Text(notice, color = Color(0xFFB8C5D8), fontSize = 14.sp)
+
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("OUVRIR UNE ADRESSE", color = Color(0xFF42D6A4), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+            Row(
+                modifier = Modifier.fillMaxWidth().focusGroup(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    modifier = Modifier
+                        .weight(1f)
+                        .bringIntoViewRequester(addressBringIntoView)
+                        .onFocusChanged { state ->
+                            if (state.isFocused) scope.launch { addressBringIntoView.bringIntoView() }
+                        },
+                    label = { Text("Adresse vidéo ou flux") },
+                    singleLine = true
+                )
+                TvAction("OUVRIR", { if (url.isNotBlank()) onUrl(url.trim()) }, Modifier.width(190.dp))
+            }
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFF111C2B),
+            shape = RoundedCornerShape(14.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF263B52))
+        ) {
+            Text(
+                text = notice,
+                color = Color(0xFFB8C5D8),
+                fontSize = 14.sp,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)
+            )
+        }
     }
 }
 
 @Composable
-private fun TvAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Button(onClick = onClick, modifier = modifier.height(62.dp).focusable(),
-        shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF18283A))) {
+private fun TvAction(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false
+) {
+    var focused by remember { mutableStateOf(false) }
+    val bringIntoView = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    val shape = RoundedCornerShape(14.dp)
+
+    Button(
+        onClick = onClick,
+        modifier = modifier
+            .height(72.dp)
+            .bringIntoViewRequester(bringIntoView)
+            .onFocusChanged { state ->
+                focused = state.isFocused
+                if (state.isFocused) scope.launch { bringIntoView.bringIntoView() }
+            }
+            .graphicsLayer {
+                val scale = if (focused) 1.035f else 1f
+                scaleX = scale
+                scaleY = scale
+            }
+            .border(
+                width = if (focused) 3.dp else 1.dp,
+                color = if (focused) Color(0xFF42D6A4) else Color(0xFF2A3B50),
+                shape = shape
+            ),
+        shape = shape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = when {
+                focused -> Color(0xFF214A4A)
+                highlighted -> Color(0xFF15533F)
+                else -> Color(0xFF18283A)
+            },
+            contentColor = Color.White
+        )
+    ) {
         Text(text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }
 }
