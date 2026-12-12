@@ -2,7 +2,7 @@
 
 **APTV Ultimate** est une application Android personnelle qui réunit un navigateur Web et un lecteur vidéo basé sur AndroidX Media3 / ExoPlayer.
 
-> Version de travail : **2.3.0** — application en développement.
+> Version de travail : **2.4.0** — application en développement.
 
 ## Fonctionnalités présentes
 
@@ -18,6 +18,8 @@
 - Sélecteur d’amélioration d’image accessible depuis le lecteur et ses commandes plein écran.
 - Google Cast / Chromecast via Media3 CastPlayer, avec transfert de lecture depuis le lecteur.
 - Découverte DLNA / UPnP sur le réseau local, sélection d’un téléviseur et envoi d’un flux vidéo direct avec commandes de lecture prises en charge.
+- Rubrique TV Direct : import de playlists M3U/M3U8, listes publiques IPTV-ORG par pays/région, recherche, filtrage par catégories et lecture via Media3.
+- Import des bouquets d’un récepteur Enigma2/OpenWebif accessible sur le réseau local.
 
 ## Sécurité et limites
 
@@ -28,6 +30,8 @@
 - Le mode IA temps réel, la réduction de bruit et l’accentuation spatiale avancée ne sont pas encore intégrés ; ils ne sont pas annoncés comme disponibles.
 - La détection matérielle est un filtre de compatibilité prudent, pas une garantie de performances identiques sur tous les appareils.
 - La détection dépend de la manière dont le site diffuse sa vidéo. Les flux chiffrés, DRM, authentifications et restrictions d'accès ne sont pas contournés.
+- Les playlists M3U sont téléchargées avec une limite de 12 Mo et 10 000 chaînes analysées au maximum ; une playlist publique n'est pas une garantie de disponibilité, de droits de diffusion ou d'absence de géoblocage.
+- La rubrique TV Direct utilise des flux Internet : le téléphone ne reçoit pas directement le DVB-S/S2 et ne remplace pas une parabole ou un tuner satellite.
 - Utilisez uniquement des sites, flux et contenus auxquels vous êtes autorisé à accéder.
 
 ## Diffusion vers un téléviseur
@@ -55,7 +59,7 @@
 
 Le workflow **APTV Android Build** se lance automatiquement lors d'un push sur la branche principale. Il peut également être lancé manuellement depuis l'onglet **Actions** de GitHub.
 
-La compilation produit un APK de débogage téléchargeable dans les artefacts du workflow.
+La compilation produit un APK de débogage téléchargeable dans les artefacts du workflow. Si les secrets de signature APTV sont configurés, le workflow utilise le keystore fourni ; sinon, il utilise la signature de débogage Android.
 
 Pour compiler localement avec Android SDK et Java 21 :
 
