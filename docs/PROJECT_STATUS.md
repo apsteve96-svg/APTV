@@ -1,7 +1,7 @@
 # APTV Ultimate — État du projet
 
 - Application ID : `com.aptv.app`
-- Version du code : `2.7.0` (versionCode 9)
+- Version du code : `2.8.0` (versionCode 10)
 - Branche principale : `main`
 - Android minimum : API 24
 - Android cible : API 36
@@ -10,6 +10,8 @@
 ## Fonctionnalités présentes dans le dépôt
 
 - Application Kotlin avec Jetpack Compose et Material 3.
+- Langues disponibles : français, anglais, portugais, espagnol et arabe ; choix utilisateur conservé localement, détection de la langue du système au premier lancement et direction RTL pour l’arabe.
+- Localisation active de l’accueil, de la navigation, des réglages, de la page d’accueil Web intégrée et des principaux éléments de TV Direct.
 - Navigateur WebView intégré : navigation, historique, favoris et fenêtres secondaires.
 - Détection des URL vidéo exposées par les pages : HLS, DASH, MP4, WebM, M4V et MOV.
 - Lecture locale via AndroidX Media3 / ExoPlayer.
