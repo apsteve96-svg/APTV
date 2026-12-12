@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.text.TextUtils
 import com.aptv.app.data.AppRepository
+import com.aptv.app.i18n.AppLanguageRepository
+import com.aptv.app.i18n.tr
 
 object LocalHome {
 
@@ -45,15 +47,16 @@ object LocalHome {
             .filter { it.url.startsWith("http") }
             .take(8)
 
+        val language = AppLanguageRepository.load(context)
         val sb = StringBuilder()
-        sb.append(PAGE_HEAD)
-        sb.append("<h2>Films et séries gratuits</h2><div class=\"row\">")
+        sb.append(PAGE_HEAD.replace("Films et séries gratuits", tr(language, "free_series")).replace("Entrez une adresse web ou une recherche...", tr(language, "enter_web")).replace(">Ouvrir</button>", ">" + tr(language, "open") + "</button>"))
+        sb.append("<h2>" + tr(language, "free_series") + "</h2><div class=\"row\">")
         FREE_STREAMING.forEach { sb.append(tileHtml(it)) }
-        sb.append("</div><h2>Sites favoris</h2><div class=\"row\">")
+        sb.append("</div><h2>" + tr(language, "favorites") + "</h2><div class=\"row\">")
         (DEFAULTS + favorites).forEach { sb.append(tileHtml(it)) }
-        sb.append("</div><h2>Derniers sites visités</h2>")
+        sb.append("</div><h2>" + tr(language, "recent_sites") + "</h2>")
         if (recent.isEmpty()) {
-            sb.append("<p class=\"muted\">Aucun site visité pour le moment.</p>")
+            sb.append("<p class=\"muted\">" + tr(language, "no_site_history") + "</p>")
         } else {
             sb.append("<div class=\"row\">")
             recent.forEach { sb.append(cardHtml(it.title.ifBlank { host(it.url) }, it.url)) }
