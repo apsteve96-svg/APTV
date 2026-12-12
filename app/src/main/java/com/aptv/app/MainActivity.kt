@@ -57,6 +57,12 @@ import com.aptv.app.settings.PlaybackProfile
 import com.aptv.app.settings.SettingsRepository
 import com.aptv.app.settings.profileDescription
 import com.aptv.app.settings.profileLabel
+import com.aptv.app.i18n.AppLanguage
+import com.aptv.app.i18n.AppLanguageRepository
+import com.aptv.app.i18n.tr
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.unit.LayoutDirection
 
 private val AppBackground = Color(0xFF070B16)
 private val AppSurface = Color(0xFF121D32)
@@ -149,6 +155,7 @@ private enum class AppPage {
 private fun APTVApp() {
     val context = LocalContext.current
     val tvMode = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+    var language by remember { mutableStateOf(AppLanguageRepository.load(context)) }
 
     val sessionToken = remember(context) {
         SessionToken(context, ComponentName(context, PlaybackService::class.java))
@@ -241,12 +248,13 @@ private fun APTVApp() {
         page = AppPage.HOME
     }
 
+    CompositionLocalProvider(LocalLayoutDirection provides if (language == AppLanguage.ARABIC) LayoutDirection.Rtl else LayoutDirection.Ltr) {
     Scaffold(
         containerColor = AppBackground,
         topBar = {
             if (!pipMode) {
                 AptvTopBar(
-                    items = listOf("Accueil", "Navigateur", "Lecteur", "TV Direct", "Réglages"),
+                    items = listOf("home", "browser", "player", "live_tv", "settings").map { tr(language, it) },
                     selected = when (page) {
                         AppPage.HOME -> 0
                         AppPage.BROWSER -> 1
@@ -296,6 +304,7 @@ private fun APTVApp() {
 
                 when (if (pipMode) AppPage.PLAYER else page) {
                 AppPage.HOME -> AptvHome(
+                    language = language,
                     onOpenUrl = { url ->
                         pendingUrl = url
                         page = AppPage.BROWSER
@@ -319,9 +328,12 @@ private fun APTVApp() {
                     pipMode = pipMode
                 )
 
-                AppPage.LIVE_TV -> LiveTvScreen(controller = mediaController, tvMode = tvMode)
+                AppPage.LIVE_TV -> LiveTvScreen(controller = mediaController, tvMode = tvMode, language = language)
 
-                AppPage.SETTINGS -> AptvSettings()
+                AppPage.SETTINGS -> AptvSettings(language = language, onLanguageChange = { selected ->
+                    AppLanguageRepository.save(context, selected)
+                    language = selected
+                })
             }
 
             // Keep a compact in-app player mounted while the user browses other sections.
@@ -343,6 +355,7 @@ private fun APTVApp() {
                 )
             }
         }
+    }
     }
 }
 
