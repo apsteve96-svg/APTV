@@ -555,20 +555,30 @@ private fun PlayerScreen(
             )
         }
 
-        com.aptv.app.player.StreamContext.activate(cleanUrl)
-        com.aptv.app.player.DiagnosticsExport.markLoad()
-        player.setMediaItem(
-            builder.build(),
-            com.aptv.app.player.ResumeStore.get(context, cleanUrl)
-        )
-        if (settings.saveHistory) {
-            com.aptv.app.data.VideoHistory.add(context, cleanUrl)
+        try {
+            com.aptv.app.player.StreamContext.activate(cleanUrl)
+            com.aptv.app.player.DiagnosticsExport.markLoad()
+            // Live streams must always start at the live edge. Never apply a
+            // stale VOD resume position to an HLS/DASH live manifest.
+            val resumePosition = if (mime == null) {
+                runCatching { com.aptv.app.player.ResumeStore.get(context, cleanUrl) }.getOrDefault(0L)
+            } else 0L
+            player.setMediaItem(builder.build(), resumePosition)
+            if (settings.saveHistory) {
+                runCatching { com.aptv.app.data.VideoHistory.add(context, cleanUrl) }
+            }
+            player.prepare()
+            player.playWhenReady = autoplay
+            if (autoplay) player.play()
+            refreshStatus(player)
+        } catch (error: Exception) {
+            // Invalid/unsupported stream metadata must not crash the whole app.
+            runCatching { player.stop() }
+            playerStatus = PlayerStatus(
+                state = "ERROR",
+                error = "Impossible d'ouvrir ce flux : ${error.message ?: error.javaClass.simpleName}"
+            )
         }
-        player.prepare()
-        player.playWhenReady = autoplay
-        if (autoplay) player.play()
-
-        refreshStatus(player)
     }
 
     LaunchedEffect(initialVideo?.url, controller) {
