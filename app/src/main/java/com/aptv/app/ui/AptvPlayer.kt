@@ -54,6 +54,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.cast.MediaRouteButton
 import com.aptv.app.CastRuntime
 import androidx.media3.common.C
+import androidx.media3.common.DeviceInfo
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
@@ -171,6 +172,7 @@ fun AptvVideoSurface(
     keepScreenOn: Boolean
 ) {
     var fullscreen by remember { mutableStateOf(false) }
+    var remotePlayback by remember(controller) { mutableStateOf(controller?.deviceInfo?.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE) }
     var showQuality by remember { mutableStateOf(false) }
     var tracksVersion by remember { mutableIntStateOf(0) }
     var selectedHeight by remember { mutableStateOf<Int?>(null) }
@@ -187,6 +189,10 @@ fun AptvVideoSurface(
             onDispose { }
         } else {
             val listener = object : Player.Listener {
+                override fun onDeviceInfoChanged(deviceInfo: DeviceInfo) {
+                    remotePlayback = deviceInfo.playbackType == DeviceInfo.PLAYBACK_TYPE_REMOTE
+                }
+
                 override fun onTracksChanged(tracks: Tracks) {
                     tracksVersion++
                 }
@@ -272,6 +278,14 @@ fun AptvVideoSurface(
             ) {
                 Text("Plein écran")
             }
+        }
+        if (controller != null && CastRuntime.isInitialized) {
+            Text(
+                text = if (remotePlayback) "Diffusion active sur la télévision" else "Lecture sur le téléphone · sélectionne la TV pour transférer",
+                color = if (remotePlayback) Color(0xFF66BB6A) else AptvColors.TextMuted,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(start = 4.dp)
+            )
         }
     }
 
