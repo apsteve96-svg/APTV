@@ -84,7 +84,7 @@ private fun AptvTvApp() {
                     else notice = "Saisis d'abord l'adresse du flux."
                 }
                 TvPage.LIBRARY -> TvLiveLibraryScreen { uri -> playerUri = uri; page = TvPage.PLAYER }
-                TvPage.WEB -> WebScreen()
+                TvPage.WEB -> WebScreen { uri -> playerUri = uri; page = TvPage.PLAYER }
                 TvPage.PLAYER -> {
                     val uri = playerUri
                     if (uri != null) VideoScreen(uri) { player = it } else CenterMessage("Aucune vidéo sélectionnée")
