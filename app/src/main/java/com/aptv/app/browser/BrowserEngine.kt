@@ -26,7 +26,6 @@ class BrowserEngine(
         onVideoDetected(video)
     }
 
-    private val appContext = context.applicationContext
     private val popupViews = linkedMapOf<Int, WebView>()
     private var nextPopupId = 1
     private var activePopupId: Int? = null
@@ -70,16 +69,16 @@ class BrowserEngine(
     private fun closePopup(id: Int) {
         val view = popupViews.remove(id) ?: return
         view.stopLoading()
+        view.loadUrl("about:blank")
+        view.removeJavascriptInterface("APTVBridge")
         view.webChromeClient = null
         view.webViewClient = null
-        view.removeJavascriptInterface("APTVBridge")
-        view.loadUrl("about:blank")
         view.destroy()
         if (activePopupId == id) activePopupId = popupViews.keys.lastOrNull()
         notifyWindows()
     }
 
-    private fun createPopupWebView(context: Context, id: Int): WebView {
+    private fun createPopupWebView(context: Context): WebView {
         return WebView(context).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -104,9 +103,6 @@ class BrowserEngine(
                 override fun onProgressChanged(view: WebView?, newProgress: Int) {
                     onLoadingChanged(newProgress < 100)
                     notifyWindows()
-                }
-                override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message?): Boolean {
-                    return createPopupWindow(context, resultMsg)
                 }
                 override fun onCloseWindow(window: WebView?) {
                     val closingId = popupViews.entries.firstOrNull { it.value === window }?.key
@@ -137,7 +133,7 @@ class BrowserEngine(
     private fun createPopupWindow(context: Context, resultMsg: Message?): Boolean {
         if (resultMsg == null) return false
         val id = nextPopupId++
-        val popup = createPopupWebView(context, id)
+        val popup = createPopupWebView(context)
         popupViews[id] = popup
         activePopupId = id
         val transport = resultMsg.obj as? WebView.WebViewTransport ?: run {
@@ -176,6 +172,10 @@ class BrowserEngine(
             }
 
             webChromeClient = object : WebChromeClient() {
+                override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message?): Boolean {
+                    return createPopupWindow(context, resultMsg)
+                }
+
                 override fun onProgressChanged(
                     view: WebView?,
                     newProgress: Int
