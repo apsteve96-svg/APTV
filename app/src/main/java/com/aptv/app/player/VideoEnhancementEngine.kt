@@ -14,16 +14,13 @@ import com.aptv.app.settings.SettingsRepository
 import com.aptv.app.settings.VideoEnhancementMode
 
 /**
- * Hardware-accelerated, real-time video effects for the active Media3 player.
- *
- * The enhanced preset intentionally uses light color transforms and a Lanczos
- * resampling stage. It is not a neural upscaler and does not claim to denoise
- * or reconstruct details that are absent from the source.
+ * Optional GPU enhancement. The default STANDARD mode deliberately leaves
+ * Media3's native video pipeline untouched, matching the original player.
  */
 @OptIn(UnstableApi::class)
 object VideoEnhancementEngine {
-
     private var activePlayer: ExoPlayer? = null
+    private var effectsEnabled = false
 
     data class DeviceProfile(
         val supportsGpuEffects: Boolean,
@@ -44,11 +41,7 @@ object VideoEnhancementEngine {
             memoryClass < 192
         }
         val supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
-            glVersion >= 0x20000 &&
-            memoryClass >= 192 &&
-            cpuCores >= 4 &&
-            !lowRam
-
+            glVersion >= 0x20000 && memoryClass >= 192 && cpuCores >= 4 && !lowRam
         val reason = when {
             Build.VERSION.SDK_INT < Build.VERSION_CODES.M -> "Version Android trop ancienne"
             glVersion < 0x20000 -> "OpenGL ES 2.0 requis"
@@ -61,13 +54,19 @@ object VideoEnhancementEngine {
 
     fun attach(context: Context, player: ExoPlayer) {
         activePlayer = player
-        // Initialize the Media3 effect pipeline before the first prepare().
-        runCatching { player.setVideoEffects(emptyList()) }
-        apply(context, SettingsRepository.load(context).videoEnhancementMode)
+        effectsEnabled = false
+        // Do not call setVideoEffects(emptyList()) here: even an empty effect
+        // list initializes the frame-processing path on some Media3 versions.
+        if (SettingsRepository.load(context).videoEnhancementMode == VideoEnhancementMode.ENHANCED) {
+            apply(context, VideoEnhancementMode.ENHANCED)
+        }
     }
 
     fun detach(player: ExoPlayer) {
-        if (activePlayer === player) activePlayer = null
+        if (activePlayer === player) {
+            activePlayer = null
+            effectsEnabled = false
+        }
     }
 
     fun apply(context: Context, mode: VideoEnhancementMode): Boolean {
@@ -78,24 +77,23 @@ object VideoEnhancementEngine {
         }
         if (mode == VideoEnhancementMode.AI_EXPERIMENTAL) return false
 
-        if (mode == VideoEnhancementMode.ENHANCED && !detectDevice(context).supportsGpuEffects) {
-            runCatching { player.setVideoEffects(emptyList()) }
-            return false
+        if (mode == VideoEnhancementMode.STANDARD) {
+            if (!effectsEnabled) return true
+            val cleared = runCatching { player.setVideoEffects(emptyList()) }.isSuccess
+            if (cleared) effectsEnabled = false
+            return cleared
         }
 
-        val effects: List<Effect> = when (mode) {
-            VideoEnhancementMode.STANDARD -> emptyList()
-            VideoEnhancementMode.ENHANCED -> listOf(
-                Brightness(0.015f),
-                Contrast(0.10f),
-                HslAdjustment.Builder().adjustSaturation(6f).build(),
-                LanczosResample.scaleToFitWithFlexibleOrientation(1920, 1080)
-            )
-            VideoEnhancementMode.AI_EXPERIMENTAL -> emptyList()
-        }
+        if (!detectDevice(context).supportsGpuEffects) return false
 
+        val effects: List<Effect> = listOf(
+            Brightness(0.015f),
+            Contrast(0.10f),
+            HslAdjustment.Builder().adjustSaturation(6f).build(),
+            LanczosResample.scaleToFitWithFlexibleOrientation(1920, 1080)
+        )
         val applied = runCatching { player.setVideoEffects(effects) }.isSuccess
-        if (!applied) runCatching { player.setVideoEffects(emptyList()) }
+        if (applied) effectsEnabled = true
         return applied
     }
 }
