@@ -5,15 +5,19 @@ import androidx.media3.common.C
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.cast.CastPlayer
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.aptv.app.settings.PlaybackProfile
 import com.aptv.app.settings.SettingsRepository
 import androidx.media3.common.Player
 
+@OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
 
     private lateinit var exoPlayer: ExoPlayer
+    private lateinit var castPlayer: CastPlayer
     private var mediaSession: MediaSession? = null
 
     override fun onCreate() {
@@ -48,7 +52,7 @@ class PlaybackService : MediaSessionService() {
                 DiagnosticsExport.recordThrowable(this@PlaybackService, "Media3 onPlayerError: ${error.errorCodeName}", error)
             }
         })
-        mediaSession = MediaSession.Builder(this, exoPlayer).build()
+        // CastPlayer keeps ExoPlayer as the local engine and transparently switches\n        // to the Cast receiver when the user selects a TV.\n        castPlayer = CastPlayer.Builder(this)\n            .setLocalPlayer(exoPlayer)\n            .build()\n        mediaSession = MediaSession.Builder(this, castPlayer).build()
     }
 
     override fun onGetSession(
@@ -58,7 +62,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onTaskRemoved(rootIntent: android.content.Intent?) {
-        if (!exoPlayer.isPlaying) {
+        if (!exoPlayer.isPlaying && (!::castPlayer.isInitialized || !castPlayer.isPlaying)) {
             stopSelf()
         }
     }
