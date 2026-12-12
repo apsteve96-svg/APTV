@@ -90,11 +90,9 @@ object DiagnosticsExport {
             appendLine("Demarrage mesure : $startup")
             if (errorName != null || error != null) appendLine("Erreur lecteur : ${errorName ?: ""} ${error ?: ""}")
             appendLine("Appareil : ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
-            appendLine("
---- DERNIER PLANTAGE FATAL ---")
+            appendLine("\n--- DERNIER PLANTAGE FATAL ---")
             appendLine(saved?.getString(LAST_CRASH, null) ?: "Aucun plantage Java fatal capture.")
-            appendLine("
---- DERNIERE ERREUR DU LECTEUR ---")
+            appendLine("\n--- DERNIERE ERREUR DU LECTEUR ---")
             appendLine(saved?.getString(LAST_ERROR, null) ?: "Aucune erreur du lecteur enregistree.")
         }
     }
