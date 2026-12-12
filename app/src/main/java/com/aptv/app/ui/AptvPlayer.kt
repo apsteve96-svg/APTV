@@ -317,7 +317,7 @@ fun AptvVideoSurface(
                             onClick = {
                                 val mediaItem = controller?.currentMediaItem
                                 val mediaUrl = mediaItem?.localConfiguration?.uri?.toString()
-                                if (mediaUrl.isNullOrBlank()) {
+                                if (mediaItem == null || mediaUrl.isNullOrBlank()) {
                                     dlnaMessage = "Aucun flux direct disponible pour la diffusion."
                                 } else {
                                     coroutineScope.launch {
