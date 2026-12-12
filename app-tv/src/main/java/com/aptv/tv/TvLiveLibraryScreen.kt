@@ -152,7 +152,7 @@ fun TvLiveLibraryScreen(onPlay: (Uri) -> Unit) {
             runCatching { fetchTvPlaylist(url) }
                 .onSuccess { result ->
                     channels = result
-                    selectedCountry = label
+                    selectedCountry = tvCountries.firstOrNull { it.label == label }?.code ?: label
                     status = "${result.size} chaînes chargées pour $label."
                 }
                 .onFailure { status = it.message ?: "Impossible de charger la playlist." }
