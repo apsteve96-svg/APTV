@@ -62,4 +62,4 @@ jobs:
           name: APTV-debug
           path: app/build/outputs/apk/debug/app-debug.apk
 
-# Rebuild trigger: relance propre de l'APK sur le commit courant.
+# Rebuild trigger: clean APTV APK compilation request 2026-12-12-2.
