@@ -27,10 +27,6 @@
         android:hardwareAccelerated="true"
         android:supportsRtl="true">
 
-        <meta-data
-            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
-            android:value="androidx.media3.cast.DefaultCastOptionsProvider" />
-
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -58,6 +54,6 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
             </intent-filter>
         </service>
-        <receiver android:name="androidx.mediarouter.media.MediaTransferReceiver" android:exported="true" />
+        <receiver android:name="androidx.mediarouter.media.MediaTransferReceiver" />
     </application>
 </manifest>
