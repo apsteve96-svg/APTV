@@ -52,6 +52,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.cast.MediaRouteButton
+import com.aptv.app.CastRuntime
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -249,7 +250,7 @@ fun AptvVideoSurface(
         }
 
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            MediaRouteButton(modifier = Modifier.size(48.dp))
+            if (CastRuntime.isInitialized) MediaRouteButton(modifier = Modifier.size(48.dp))
             OutlinedButton(
                 onClick = { showQuality = true },
                 enabled = controller != null && options.isNotEmpty()
@@ -397,7 +398,7 @@ private fun FullscreenPlayer(
                         .padding(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    MediaRouteButton(modifier = Modifier.size(48.dp))
+                    if (CastRuntime.isInitialized) MediaRouteButton(modifier = Modifier.size(48.dp))
                     if (qualityAvailable) OutlinedButton(onClick = onQuality) { Text("Qualité") }
                     if (audioAvailable) OutlinedButton(onClick = onAudio) { Text("Audio") }
                     if (subtitlesAvailable) OutlinedButton(onClick = onSubtitles) { Text("Sous-titres") }
