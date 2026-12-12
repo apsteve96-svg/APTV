@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.xmlpull.v1.XmlPullParser
 import java.net.HttpURLConnection
@@ -144,7 +145,13 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>) {
     var message by remember { mutableStateOf("Ajoutez l’adresse de votre guide XMLTV pour afficher les émissions en cours et suivantes.") }
     var selectedChannel by remember { mutableStateOf("Toutes") }
     var showAll by remember { mutableStateOf(false) }
-    val now = System.currentTimeMillis()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000)
+            now = System.currentTimeMillis()
+        }
+    }
     val matching = remember(programs, channels, now) {
         val byId = channels.filter { it.tvgId.isNotBlank() }.associateBy { it.tvgId.lowercase() }
         val byName = channels.associateBy { it.name.normalizedEpgName() }
@@ -155,7 +162,7 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>) {
     }
     val current = matching.filter { it.second.start <= now && it.second.stop > now }
     val upcoming = matching.filter { it.second.start > now }
-    val visible = if (showAll) matching.filter { selectedChannel == "Toutes" || it.first.name == selectedChannel }
+    val visible = if (showAll) matching.filter { selectedChannel == "Toutes" || it.first.name.contains(selectedChannel, ignoreCase = true) }
         else current + upcoming.take(80)
 
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121D32))) {
@@ -194,10 +201,13 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>) {
                     TextButton(onClick = { showAll = true; selectedChannel = "Toutes" }) { Text("Tout le guide") }
                 }
                 if (showAll) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        TextButton(onClick = { selectedChannel = "Toutes" }) { Text("Toutes") }
-                        channels.take(5).forEach { ch -> TextButton(onClick = { selectedChannel = ch.name }) { Text(ch.name.take(14)) } }
-                    }
+                    OutlinedTextField(
+                        value = selectedChannel,
+                        onValueChange = { selectedChannel = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Filtrer par chaîne (Toutes par défaut)") }
+                    )
                 }
                 if (visible.isEmpty()) Text("Aucun programme correspondant aux chaînes actuellement chargées. Vérifiez les identifiants tvg-id de la playlist et du guide.", color = Color(0xFFFFCC80), fontSize = 12.sp)
                 Column(modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
