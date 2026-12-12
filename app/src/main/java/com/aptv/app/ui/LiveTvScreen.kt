@@ -52,7 +52,8 @@ import java.util.Locale
 private data class LiveChannel(
     val name: String,
     val url: String,
-    val group: String = "Chaînes"
+    val group: String = "Chaînes",
+    val tvgId: String = ""
 )
 
 private object LiveTvStore {
@@ -89,7 +90,8 @@ private fun parseM3u(content: String): List<LiveChannel> {
                 channels += LiveChannel(
                     name = pendingName.ifBlank { "Chaîne ${channels.size + 1}" },
                     url = line,
-                    group = pendingGroup
+                    group = pendingGroup,
+                    tvgId = Regex("tvg-id=\\"([^\\"]*)\\"").find(metadata)?.groupValues?.getOrNull(1).orEmpty()
                 )
             }
             pendingName = ""
@@ -279,6 +281,8 @@ fun LiveTvScreen(controller: MediaController?) {
         }
 
 
+
+        EpgGuideSection(channels.map { TvGuideChannel(it.name, it.url, it.tvgId) })
 
         Text(message, color = Color(0xFF19D4C5), fontSize = 12.sp)
         if (controller?.currentMediaItem != null) {
