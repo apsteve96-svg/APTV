@@ -29,6 +29,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -81,7 +82,7 @@ fun AptvTopBar(
  ) {
     val initialFocusRequester = remember { FocusRequester() }
     LaunchedEffect(tvMode) {
-        if (tvMode) initialFocusRequester.requestFocus()
+        if (tvMode) withFrameNanos { initialFocusRequester.requestFocus() }
     }
     Row(
         modifier = Modifier
