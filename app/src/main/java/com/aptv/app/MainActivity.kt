@@ -44,6 +44,7 @@ import androidx.media3.ui.PlayerView
 import com.aptv.app.browser.BrowserScreen
 import com.aptv.app.ui.AptvTopBar
 import com.aptv.app.ui.AptvHome
+import com.aptv.app.ui.LiveTvScreen
 import com.aptv.app.ui.AptvSettings
 import com.aptv.app.ui.AptvVideoSurface
 import com.aptv.app.browser.DetectedVideo
@@ -130,7 +131,7 @@ class MainActivity : FragmentActivity() {
 }
 
 private enum class AppPage {
-    HOME, BROWSER, PLAYER, SETTINGS
+    HOME, BROWSER, PLAYER, LIVE_TV, SETTINGS
 }
 
 @Composable
@@ -233,18 +234,20 @@ private fun APTVApp() {
         topBar = {
             if (!pipMode) {
                 AptvTopBar(
-                    items = listOf("Accueil", "Navigateur", "Lecteur", "Réglages"),
+                    items = listOf("Accueil", "Navigateur", "Lecteur", "TV Direct", "Réglages"),
                     selected = when (page) {
                         AppPage.HOME -> 0
                         AppPage.BROWSER -> 1
                         AppPage.PLAYER -> 2
-                        AppPage.SETTINGS -> 3
+                        AppPage.LIVE_TV -> 3
+                        AppPage.SETTINGS -> 4
                     },
                     onSelect = { index ->
                         page = when (index) {
                             0 -> AppPage.HOME
                             1 -> AppPage.BROWSER
                             2 -> AppPage.PLAYER
+                            3 -> AppPage.LIVE_TV
                             else -> AppPage.SETTINGS
                         }
                     }
@@ -300,6 +303,8 @@ private fun APTVApp() {
                     controller = mediaController,
                     pipMode = pipMode
                 )
+
+                AppPage.LIVE_TV -> LiveTvScreen(controller = mediaController)
 
                 AppPage.SETTINGS -> AptvSettings()
             }
