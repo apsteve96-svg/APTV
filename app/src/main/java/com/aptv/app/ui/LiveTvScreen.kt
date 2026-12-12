@@ -431,7 +431,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
             ) {
                 groups.forEach { group ->
                     TextButton(onClick = { selectedGroup = group }) {
-                        Text(if (selectedGroup == group) "• $group" else group, color = if (selectedGroup == group) Color(0xFF19D4C5) else Color.White, fontSize = 11.sp)
+                        Text(if (selectedGroup == group) "• ${if (group == "Toutes") tr(language, "all") else group}" else if (group == "Toutes") tr(language, "all") else group, color = if (selectedGroup == group) Color(0xFF19D4C5) else Color.White, fontSize = 11.sp)
                     }
                 }
             }
