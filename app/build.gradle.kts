@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "com.aptv.app"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 36
         versionCode = 4
         versionName = "2.2.0"
