@@ -147,6 +147,11 @@ fun BrowserScreen(
         }
     }
 
+    // Back closes the in-app library first; otherwise it navigates the WebView.
+    BackHandler(enabled = active && showLibrary) {
+        showLibrary = false
+    }
+
     BackHandler(
         enabled = active && canBack && !showLibrary
     ) {
