@@ -436,6 +436,7 @@ private fun MiniPlayerOverlay(
         }
     }
 }
+@OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 private fun PlayerScreen(
     initialVideo: DetectedVideo?,
@@ -643,8 +644,7 @@ private fun PlayerScreen(
                 AndroidView(
                     modifier = Modifier.size(48.dp),
                     factory = { viewContext ->
-                        androidx.mediarouter.app.MediaRouteButton(viewContext).also { button ->
-                            @OptIn(androidx.media3.common.util.UnstableApi::class)
+                        MediaRouteButton(viewContext).also { button ->
                             MediaRouteButtonFactory.setUpMediaRouteButton(viewContext, button)
                         }
                     }
@@ -685,8 +685,7 @@ private fun PlayerScreen(
             AndroidView(
                 modifier = Modifier.size(52.dp),
                 factory = { viewContext ->
-                    androidx.mediarouter.app.MediaRouteButton(viewContext).also { button ->
-                        @OptIn(androidx.media3.common.util.UnstableApi::class)
+                    MediaRouteButton(viewContext).also { button ->
                         MediaRouteButtonFactory.setUpMediaRouteButton(viewContext, button)
                     }
                 }
