@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.xmlpull.v1.XmlPullParser
 import java.io.ByteArrayInputStream
@@ -63,7 +64,7 @@ private fun parseXmltvDate(raw: String): Long? {
     return null
 }
 
-private suspend fun downloadXmltv(address: String, wantedIds: Set<String>): TvEpgData =
+private suspend fun downloadXmltv(address: String): TvEpgData =
     withContext(Dispatchers.IO) {
         require(address.startsWith("https://") || address.startsWith("http://")) {
             "Saisissez une adresse XMLTV HTTP ou HTTPS valide."
@@ -192,7 +193,7 @@ fun TvEpgScreen(onPlay: (Uri) -> Unit) {
         loading = true
         status = "Téléchargement et lecture du guide XMLTV…"
         scope.launch {
-            runCatching { downloadXmltv(guideUrl.trim(), channels.map { it.tvgId }.filter { it.isNotBlank() }.toSet()) }
+            runCatching { downloadXmltv(guideUrl.trim()) }
                 .onSuccess { data ->
                     programmes = data.programmes
                     xmltvNames = data.channelNames
@@ -205,7 +206,13 @@ fun TvEpgScreen(onPlay: (Uri) -> Unit) {
         }
     }
 
-    val now = System.currentTimeMillis()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000)
+            now = System.currentTimeMillis()
+        }
+    }
     val visibleChannels = channels.filter { channel ->
         channel.name.contains(search, true) || channel.group.contains(search, true)
     }.take(250)
