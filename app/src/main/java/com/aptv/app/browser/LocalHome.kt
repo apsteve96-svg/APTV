@@ -11,6 +11,10 @@ object LocalHome {
 
     private data class Tile(val name: String, val url: String, val color: String)
 
+    private val PRIORITY = listOf(
+        Tile("FawaNews", "http://fawanews.sc", "#E53935")
+    )
+
     private val FREE_STREAMING = listOf(
         Tile("Plex", "https://watch.plex.tv/on-demand", "#E5A00D"),
         Tile("Filmzie", "https://filmzie.com/home", "#00A99D"),
@@ -50,7 +54,9 @@ object LocalHome {
         val language = AppLanguageRepository.load(context)
         val sb = StringBuilder()
         sb.append(PAGE_HEAD.replace("Films et séries gratuits", tr(language, "free_series")).replace("Entrez une adresse web ou une recherche...", tr(language, "enter_web")).replace(">Ouvrir</button>", ">" + tr(language, "open") + "</button>"))
-        sb.append("<h2>" + tr(language, "free_series") + "</h2><div class=\"row\">")
+        sb.append("<h2>FawaNews · ACCÈS PRIORITAIRE</h2><div class=\"row\">")
+        PRIORITY.forEach { sb.append(tileHtml(it)) }
+        sb.append("</div><h2>" + tr(language, "free_series") + "</h2><div class=\"row\">")
         FREE_STREAMING.forEach { sb.append(tileHtml(it)) }
         sb.append("</div><h2>" + tr(language, "favorites") + "</h2><div class=\"row\">")
         (DEFAULTS + favorites).forEach { sb.append(tileHtml(it)) }
