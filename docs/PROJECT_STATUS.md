@@ -1,7 +1,7 @@
 # APTV Ultimate — État du projet
 
 - Application ID : `com.aptv.app`
-- Version du code : `2.5.0` (versionCode 7)
+- Version du code : `2.6.0` (versionCode 8)
 - Branche principale : `main`
 - Android minimum : API 24
 - Android cible : API 36
@@ -23,6 +23,7 @@
 - TV Direct : import M3U/M3U8, catalogues publics IPTV-ORG par pays/région, recherche, catégories et lecture Media3.
 - Import des bouquets d'un récepteur Enigma2/OpenWebif sur le même réseau local.
 - Guide EPG XMLTV : import XML et XML.GZ, association des programmes aux chaînes par `tvg-id` puis nom, émissions en cours / suivantes, descriptions et progression.
+- Bibliothèque TV personnelle : sauvegarde locale de 30 playlists, 500 favoris et 50 chaînes récemment regardées ; filtres Toutes / Favoris / Historique.
 - Compilation APK automatisée par GitHub Actions.
 
 ## Limites à connaître
