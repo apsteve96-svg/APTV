@@ -52,7 +52,20 @@ class PlaybackService : MediaSessionService() {
                 DiagnosticsExport.recordThrowable(this@PlaybackService, "Media3 onPlayerError: ${error.errorCodeName}", error)
             }
         })
-        // CastPlayer keeps ExoPlayer as the local engine and transparently switches\n        // to the Cast receiver when the user selects a TV.\n        castPlayer = CastPlayer.Builder(this)\n            .setLocalPlayer(exoPlayer)\n            .build()\n        mediaSession = MediaSession.Builder(this, castPlayer).build()
+        // Keep local playback as the safe fallback when Cast services are unavailable.
+        val sessionPlayer: Player = if (com.aptv.app.CastRuntime.isInitialized) {
+            runCatching {
+                CastPlayer.Builder(this)
+                    .setLocalPlayer(exoPlayer)
+                    .build()
+                    .also { castPlayer = it }
+            }.onFailure {
+                DiagnosticsExport.recordThrowable(this, "Initialisation CastPlayer", it)
+            }.getOrDefault(exoPlayer)
+        } else {
+            exoPlayer
+        }
+        mediaSession = MediaSession.Builder(this, sessionPlayer).build()
     }
 
     override fun onGetSession(
