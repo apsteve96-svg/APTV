@@ -15,8 +15,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
-import androidx.media3.cast.MediaRouteButton
-import androidx.media3.cast.rememberMediaRouteButtonState
+import androidx.media3.cast.MediaRouteButtonFactory
+import androidx.mediarouter.app.MediaRouteButton
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.aptv.app.player.PlaybackService
@@ -445,7 +445,6 @@ private fun PlayerScreen(
 ) {
     val context = LocalContext.current
     val settings = remember { SettingsRepository.load(context) }
-    val castButtonState = rememberMediaRouteButtonState()
 
     var address by remember { mutableStateOf("") }
     var playerStatus by remember { mutableStateOf(PlayerStatus()) }
@@ -641,14 +640,18 @@ private fun PlayerScreen(
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Caster sur TV", color = AppText, fontSize = 12.sp)
-                MediaRouteButton(
+                AndroidView(
                     modifier = Modifier.size(48.dp),
-                    state = castButtonState
+                    factory = { viewContext ->
+                        androidx.mediarouter.app.MediaRouteButton(viewContext).also { button ->
+                            @OptIn(androidx.media3.common.util.UnstableApi::class)
+                            MediaRouteButtonFactory.setUpMediaRouteButton(viewContext, button)
+                        }
+                    }
                 )
             }
         }
 
-        OutlinedTextField(
         OutlinedTextField(
             value = address,
             onValueChange = { address = it },
@@ -673,6 +676,22 @@ private fun PlayerScreen(
             controller = controller,
             keepScreenOn = settings.keepScreenOn
         )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Diffuser cette vidéo sur un téléviseur", color = AppMuted, fontSize = 12.sp)
+            AndroidView(
+                modifier = Modifier.size(52.dp),
+                factory = { viewContext ->
+                    androidx.mediarouter.app.MediaRouteButton(viewContext).also { button ->
+                        @OptIn(androidx.media3.common.util.UnstableApi::class)
+                        MediaRouteButtonFactory.setUpMediaRouteButton(viewContext, button)
+                    }
+                }
+            )
+        }
 
         if (controller == null) {
             Text("Connexion au moteur multimédia…", color = AppMuted)
