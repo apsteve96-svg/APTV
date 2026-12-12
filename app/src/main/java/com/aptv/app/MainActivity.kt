@@ -119,7 +119,10 @@ class MainActivity : FragmentActivity() {
         if (television) {
             requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            val immersiveFlags = android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or
+                android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            window.decorView.systemUiVisibility = immersiveFlags
         }
         setContent {
             MaterialTheme(
