@@ -15,6 +15,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.cast.MediaRouteButton
+import androidx.media3.cast.rememberMediaRouteButtonState
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.aptv.app.player.PlaybackService
@@ -443,6 +445,7 @@ private fun PlayerScreen(
 ) {
     val context = LocalContext.current
     val settings = remember { SettingsRepository.load(context) }
+    val castButtonState = rememberMediaRouteButtonState()
 
     var address by remember { mutableStateOf("") }
     var playerStatus by remember { mutableStateOf(PlayerStatus()) }
@@ -624,14 +627,28 @@ private fun PlayerScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
-        Text(
-            "LECTEUR MULTIMÉDIA",
-            color = AppAccent,
-            fontWeight = FontWeight.Bold,
-            fontSize = 11.sp,
-            letterSpacing = 1.5.sp
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                "LECTEUR MULTIMÉDIA",
+                color = AppAccent,
+                fontWeight = FontWeight.Bold,
+                fontSize = 11.sp,
+                letterSpacing = 1.5.sp
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Caster sur TV", color = AppText, fontSize = 12.sp)
+                MediaRouteButton(
+                    modifier = Modifier.size(48.dp),
+                    state = castButtonState
+                )
+            }
+        }
 
+        OutlinedTextField(
         OutlinedTextField(
             value = address,
             onValueChange = { address = it },
