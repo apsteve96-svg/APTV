@@ -69,6 +69,7 @@ private val FREE_STREAMING_SITES = listOf(
 )
 
 private val DEFAULT_SITES = listOf(
+    PRIORITY_SITE,
     SiteShortcut("YouTube", "https://www.youtube.com", Color(0xFFE62117)),
     SiteShortcut("Twitch", "https://www.twitch.tv", Color(0xFF9146FF)),
     SiteShortcut("Facebook", "https://www.facebook.com", Color(0xFF1877F2)),
@@ -139,14 +140,6 @@ fun AptvHome(
                 )
             }
             AptvLogo(logoSize = if (tvMode) 104.dp else 84.dp)
-        }
-
-        SectionTitle("FawaNews · ACCÈS PRIORITAIRE")
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            SiteCard(PRIORITY_SITE, tvMode) { onOpenUrl(PRIORITY_SITE.url) }
         }
 
         if (tvMode) {
