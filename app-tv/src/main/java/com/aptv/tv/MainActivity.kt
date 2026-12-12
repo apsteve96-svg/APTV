@@ -64,6 +64,7 @@ private enum class TvPage { HOME, LIVE, LIBRARY, EPG, WEB, PLAYER, DOWNLOADS, SE
 private fun AptvTvApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     var page by remember { mutableStateOf(TvPage.HOME) }
+    var player by remember { mutableStateOf<ExoPlayer?>(null) }
     val pageHistory = remember { mutableStateListOf(TvPage.HOME) }
 
     fun navigate(target: TvPage) {
@@ -84,7 +85,6 @@ private fun AptvTvApp() {
     var downloadUrl by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("Prêt") }
     var playerUri by remember { mutableStateOf<Uri?>(null) }
-    var player by remember { mutableStateOf<ExoPlayer?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
