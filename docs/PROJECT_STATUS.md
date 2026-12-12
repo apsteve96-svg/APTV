@@ -1,7 +1,7 @@
 # APTV Ultimate — État du projet
 
 - Application ID : `com.aptv.app`
-- Version du code : `2.6.0` (versionCode 8)
+- Version du code : `2.7.0` (versionCode 9)
 - Branche principale : `main`
 - Android minimum : API 24
 - Android cible : API 36
