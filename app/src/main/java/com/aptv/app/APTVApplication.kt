@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.media3.cast.Cast
 import com.yinnho.upnpcast.DLNACast
 
+@kotlin.OptIn(androidx.media3.common.util.UnstableApi::class)
 class APTVApplication : Application() {
     override fun onCreate() {
         super.onCreate()
