@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.sp
 import com.aptv.app.browser.DetectedVideo
 import com.aptv.app.data.AppRepository
 import com.aptv.app.data.VideoHistory
+import com.aptv.app.i18n.AppLanguage
+import com.aptv.app.i18n.tr
 
 private data class SiteShortcut(
     val name: String,
@@ -76,6 +78,7 @@ private fun hostOf(url: String): String = Uri.parse(url).host ?: url
 
 @Composable
 fun AptvHome(
+    language: AppLanguage = AppLanguage.FRENCH,
     onOpenUrl: (String) -> Unit,
     onResumeBrowser: () -> Unit,
     onOpenPlayer: () -> Unit,
@@ -119,21 +122,16 @@ fun AptvHome(
                 Text(
                     text = buildAnnotatedString {
                         withStyle(SpanStyle(color = AptvColors.TextMain)) {
-                            append("Bienvenue sur ")
+                            append(tr(language, "welcome").removeSuffix("!").removeSuffix("！"))
                         }
-                        withStyle(SpanStyle(color = AptvColors.Blue)) {
-                            append("APTV")
-                        }
-                        withStyle(SpanStyle(color = AptvColors.TextMain)) {
-                            append(" !")
-                        }
+
                     },
                     fontSize = if (tvMode) 34.sp else 26.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Votre monde de divertissement à portée de main.",
+                    text = tr(language, "tagline"),
                     color = AptvColors.TextMuted,
                     fontSize = 14.sp
                 )
@@ -142,16 +140,16 @@ fun AptvHome(
         }
 
         if (tvMode) {
-            SectionTitle("Accès rapide")
+            SectionTitle(tr(language, "quick_access"))
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 val quickActions: List<Triple<String, String, () -> Unit>> = listOf(
-                    Triple("TV DIRECT", "Chaînes et guide TV", onOpenLiveTv),
-                    Triple("FILMS GRATUITS", "Plex · Filmzie · Archives", { onOpenUrl(FREE_STREAMING_SITES.first().url) }),
-                    Triple("NAVIGATEUR", "Explorer le Web", onResumeBrowser),
-                    Triple("LECTEUR", "Lire une vidéo", onOpenPlayer)
+                    Triple(tr(language, "live_tv").uppercase(), tr(language, "channels_guide"), onOpenLiveTv),
+                    Triple(tr(language, "free_films").uppercase(), "Plex · Filmzie · Archive", { onOpenUrl(FREE_STREAMING_SITES.first().url) }),
+                    Triple(tr(language, "browser").uppercase(), tr(language, "explore_web"), onResumeBrowser),
+                    Triple(tr(language, "player").uppercase(), tr(language, "play_video"), onOpenPlayer)
                 )
                 quickActions.forEach { (title, subtitle, action) ->
                     FocusCard(onClick = action, modifier = Modifier.width(238.dp).height(116.dp)) {
@@ -173,7 +171,7 @@ fun AptvHome(
                 onValueChange = { address = it },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                placeholder = { Text("Entrez une adresse web...") },
+                placeholder = { Text(tr(language, "enter_web")) },
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Uri,
                     imeAction = ImeAction.Go
@@ -192,7 +190,7 @@ fun AptvHome(
                     contentColor = AptvColors.TextMain
                 )
             ) {
-                Text("Ouvrir", fontWeight = FontWeight.Bold)
+                Text(tr(language, "open"), fontWeight = FontWeight.Bold)
             }
         }
 
@@ -204,11 +202,11 @@ fun AptvHome(
                     contentColor = AptvColors.TextMain
                 )
             ) {
-                Text("▶  Reprendre la navigation", fontWeight = FontWeight.Bold)
+                Text("▶  " + tr(language, "resume_browsing"), fontWeight = FontWeight.Bold)
             }
             FocusCard(onClick = onOpenPlayer) {
                 Text(
-                    text = "Accéder au lecteur",
+                    text = tr(language, "open_player"),
                     color = AptvColors.TextMain,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
@@ -216,7 +214,7 @@ fun AptvHome(
             }
         }
 
-        SectionTitle("Films et séries gratuits")
+        SectionTitle(tr(language, "free_series"))
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -226,7 +224,7 @@ fun AptvHome(
             }
         }
 
-        SectionTitle("Sites favoris")
+        SectionTitle(tr(language, "favorites"))
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -236,9 +234,9 @@ fun AptvHome(
             }
         }
 
-        SectionTitle("Derniers sites visités")
+        SectionTitle(tr(language, "recent_sites"))
         if (history.isEmpty()) {
-            EmptyHint("Aucun site visité pour le moment.")
+            EmptyHint(tr(language, "no_site_history"))
         } else {
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -254,9 +252,9 @@ fun AptvHome(
             }
         }
 
-        SectionTitle("Dernières vidéos")
+        SectionTitle(tr(language, "recent_videos"))
         if (videos.isEmpty()) {
-            EmptyHint("Aucune vidéo lue pour le moment.")
+            EmptyHint(tr(language, "no_video_history"))
         } else {
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
