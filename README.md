@@ -2,7 +2,7 @@
 
 **APTV Ultimate** est une application Android personnelle qui réunit un navigateur Web et un lecteur vidéo basé sur AndroidX Media3 / ExoPlayer.
 
-> Version de travail : **2.4.0** — application en développement.
+> Version de travail : **2.5.0** — application en développement.
 
 ## Fonctionnalités présentes
 
@@ -20,6 +20,7 @@
 - Découverte DLNA / UPnP sur le réseau local, sélection d’un téléviseur et envoi d’un flux vidéo direct avec commandes de lecture prises en charge.
 - Rubrique TV Direct : import de playlists M3U/M3U8, listes publiques IPTV-ORG par pays/région, recherche, filtrage par catégories et lecture via Media3.
 - Import des bouquets d’un récepteur Enigma2/OpenWebif accessible sur le réseau local.
+- Guide TV électronique EPG XMLTV : chargement XML/XML.GZ, émissions en cours et suivantes, descriptions, progression et association par `tvg-id` ou nom.
 
 ## Sécurité et limites
 
@@ -30,6 +31,7 @@
 - Le mode IA temps réel, la réduction de bruit et l’accentuation spatiale avancée ne sont pas encore intégrés ; ils ne sont pas annoncés comme disponibles.
 - La détection matérielle est un filtre de compatibilité prudent, pas une garantie de performances identiques sur tous les appareils.
 - La détection dépend de la manière dont le site diffuse sa vidéo. Les flux chiffrés, DRM, authentifications et restrictions d'accès ne sont pas contournés.
+- Le guide EPG doit être fourni par l’utilisateur ou son opérateur ; APTV ne fournit pas de flux de programmes propriétaire. Le fichier XMLTV est limité en taille et en nombre de programmes analysés.
 - Les playlists M3U sont téléchargées avec une limite de 12 Mo et 10 000 chaînes analysées au maximum ; une playlist publique n'est pas une garantie de disponibilité, de droits de diffusion ou d'absence de géoblocage.
 - La rubrique TV Direct utilise des flux Internet : le téléphone ne reçoit pas directement le DVB-S/S2 et ne remplace pas une parabole ou un tuner satellite.
 - Utilisez uniquement des sites, flux et contenus auxquels vous êtes autorisé à accéder.
