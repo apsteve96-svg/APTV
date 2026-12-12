@@ -224,6 +224,19 @@ private fun SettingsContent(
                 InfoLine("Buffer maximal", seconds(config.maxBufferMs))
                 InfoLine("Avant démarrage", seconds(config.startPlaybackMs))
                 InfoLine("Après interruption", seconds(config.afterRebufferMs))
+                SwitchRow(
+                    title = "Décalage du direct — 30 secondes",
+                    description = "Activé uniquement si le flux HLS/DASH fournit une fenêtre de direct consultable.",
+                    checked = settings.liveDelayEnabled
+                ) { update(settings.copy(liveDelayEnabled = it)) }
+                SwitchRow(
+                    title = "Reconnexion automatique",
+                    description = "Réessayer les erreurs réseau temporaires avec un délai progressif (3 tentatives maximum).",
+                    checked = settings.automaticReconnect
+                ) { update(settings.copy(automaticReconnect = it)) }
+                InfoLine("Qualité vidéo", "Automatique")
+                InfoLine("Adaptation au réseau", "Activée")
+                Note("La qualité et le débit sont ajustés par la sélection adaptative Media3. Le décalage de 30 s est une cible de lecture en retard sur le direct, pas 30 s de téléchargement garanti. Les flux sans fenêtre DVR peuvent l'ignorer.")
                 Note("Changer de profil pendant une lecture relance brièvement le lecteur à la même position.")
             }
 
