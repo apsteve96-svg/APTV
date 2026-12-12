@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.sp
 enum class TvNetworkProfile(val title: String, val minBufferMs: Int, val maxBufferMs: Int,
     val playbackBufferMs: Int, val rebufferMs: Int, val maxBitrate: Int) {
     ECONOMY("Réseau lent", 18000, 55000, 3500, 6500, 1800000),
-    BALANCED("Automatique", 25000, 65000, 3000, 6000, 0),
+    BALANCED("Équilibré", 25000, 65000, 3000, 6000, 0),
     STABLE("Wi-Fi stable", 35000, 90000, 3000, 6000, 0),
     FAST("Connexion rapide", 12000, 40000, 1200, 2500, 0)
 }
@@ -89,7 +89,7 @@ fun TvPlayerSettingsScreen(onBack: () -> Unit) {
         }
         Text(when (config.profile) {
             TvNetworkProfile.ECONOMY -> "Profil économe : limite indicative à 1,8 Mbit/s pour réduire les coupures."
-            TvNetworkProfile.BALANCED -> "Profil automatique : tampon équilibré, sans plafond de débit imposé."
+            TvNetworkProfile.BALANCED -> "Profil équilibré : tampon moyen, sans plafond de débit imposé."
             TvNetworkProfile.STABLE -> "Wi-Fi stable : tampon plus important pour absorber les variations."
             TvNetworkProfile.FAST -> "Connexion rapide : tampon plus court pour réduire le délai de démarrage."
         }, color = Color(0xFF42D6A4), fontSize = 13.sp)
