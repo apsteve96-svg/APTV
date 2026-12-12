@@ -56,6 +56,8 @@ fun BrowserScreen(
     var loading by remember { mutableStateOf(false) }
     var canBack by remember { mutableStateOf(false) }
     var canForward by remember { mutableStateOf(false) }
+    var popupWindows by remember { mutableStateOf<List<BrowserWindowInfo>>(emptyList()) }
+    var activePopupId by remember { mutableStateOf<Int?>(null) }
 
     var showLibrary by remember { mutableStateOf(false) }
     var libraryMode by remember {
@@ -123,7 +125,11 @@ fun BrowserScreen(
                 onNavigationChanged = { back, forward ->
                     canBack = back
                     canForward = forward
-                }
+                },
+            onWindowsChanged = { windows, activeId ->
+                popupWindows = windows
+                activePopupId = activeId
+            }
         )
     }
 
@@ -153,9 +159,9 @@ fun BrowserScreen(
     }
 
     BackHandler(
-        enabled = active && canBack && !showLibrary
+        enabled = active && !showLibrary && (canBack || popupWindows.isNotEmpty())
     ) {
-        engine.goBack()
+        engine.handleBack()
     }
 
     LaunchedEffect(showLibrary, libraryMode) {
@@ -199,6 +205,31 @@ fun BrowserScreen(
                     color = BrowserAccent,
                     fontSize = 11.sp
                 )
+            }
+        }
+
+        if (popupWindows.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = { engine.selectWindow(null) }) {
+                    Text(if (activePopupId == null) "● Principal" else "Principal", color = BrowserAccent, fontSize = 11.sp)
+                }
+                popupWindows.forEach { popup ->
+                    TextButton(onClick = { engine.selectWindow(popup.id) }) {
+                        Text(
+                            (if (activePopupId == popup.id) "● " else "") +
+                                popup.title.take(18) + "  ×",
+                            color = if (activePopupId == popup.id) BrowserAccent else BrowserText,
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+                TextButton(onClick = { engine.closeActivePopup() }, enabled = activePopupId != null) {
+                    Text("Fermer", color = Color(0xFFFF8A80), fontSize = 11.sp)
+                }
             }
         }
 
@@ -324,14 +355,21 @@ fun BrowserScreen(
                 }
             }
 
-            AndroidView(
-                factory = {
-                    engine.webView
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            )
+            key(activePopupId) {
+                AndroidView(
+                    factory = { engine.activeWebView() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    update = { view ->
+                        if (view !== engine.activeWebView()) {
+                            view.visibility = android.view.View.GONE
+                        } else {
+                            view.visibility = android.view.View.VISIBLE
+                        }
+                    }
+                )
+            }
 
             if (detectedVideos.isNotEmpty()) {
                 Column(
