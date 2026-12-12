@@ -57,6 +57,12 @@ private data class SiteShortcut(
     val color: Color
 )
 
+private val FREE_STREAMING_SITES = listOf(
+    SiteShortcut("Plex", "https://watch.plex.tv/on-demand", Color(0xFFE5A00D)),
+    SiteShortcut("Filmzie", "https://filmzie.com/home", Color(0xFF00A99D)),
+    SiteShortcut("Films classiques", "https://archive.org/details/feature_films", Color(0xFF526B9B))
+)
+
 private val DEFAULT_SITES = listOf(
     SiteShortcut("YouTube", "https://www.youtube.com", Color(0xFFE62117)),
     SiteShortcut("Twitch", "https://www.twitch.tv", Color(0xFF9146FF)),
@@ -181,6 +187,16 @@ fun AptvHome(
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
                 )
+            }
+        }
+
+        SectionTitle("Films et séries gratuits")
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            FREE_STREAMING_SITES.forEach { site ->
+                SiteCard(site) { onOpenUrl(site.url) }
             }
         }
 
