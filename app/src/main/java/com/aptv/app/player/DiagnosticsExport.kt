@@ -40,7 +40,8 @@ object DiagnosticsExport {
                 depth++
             }
         }.take(12000)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(LAST_ERROR, trace).commit()\n        GitHubDiagnosticsReporter.uploadPending(context)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(LAST_ERROR, trace).commit()
+        GitHubDiagnosticsReporter.uploadPending(context)
     }
 
     fun recordFatal(context: Context, thread: Thread, throwable: Throwable) {
@@ -89,9 +90,11 @@ object DiagnosticsExport {
             appendLine("Demarrage mesure : $startup")
             if (errorName != null || error != null) appendLine("Erreur lecteur : ${errorName ?: ""} ${error ?: ""}")
             appendLine("Appareil : ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
-            appendLine("\n--- DERNIER PLANTAGE FATAL ---")
+            appendLine("
+--- DERNIER PLANTAGE FATAL ---")
             appendLine(saved?.getString(LAST_CRASH, null) ?: "Aucun plantage Java fatal capture.")
-            appendLine("\n--- DERNIERE ERREUR DU LECTEUR ---")
+            appendLine("
+--- DERNIERE ERREUR DU LECTEUR ---")
             appendLine(saved?.getString(LAST_ERROR, null) ?: "Aucune erreur du lecteur enregistree.")
         }
     }
