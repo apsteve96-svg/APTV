@@ -1,6 +1,8 @@
 package com.aptv.app.ui
 
 import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -68,6 +70,28 @@ private object LiveTvStore {
         prefs(context).edit().apply {
             values.forEach { (key, value) -> putString(key, value) }
         }.apply()
+    }
+
+    fun readChannels(context: Context, key: String): List<LiveChannel> {
+        val raw = get(context, key)
+        if (raw.isBlank()) return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { index ->
+                val item = array.optJSONObject(index) ?: return@mapNotNull null
+                val url = item.optString("url")
+                if (!url.startsWith("http://") && !url.startsWith("https://")) return@mapNotNull null
+                LiveChannel(item.optString("name", "Chaîne"), url, item.optString("group", "Chaînes"), item.optString("tvgId"))
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun writeChannels(context: Context, key: String, channels: List<LiveChannel>) {
+        val array = JSONArray()
+        channels.forEach { channel ->
+            array.put(JSONObject().put("name", channel.name).put("url", channel.url).put("group", channel.group).put("tvgId", channel.tvgId))
+        }
+        save(context, mapOf(key to array.toString()))
     }
 }
 
@@ -156,13 +180,30 @@ fun LiveTvScreen(controller: MediaController?) {
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Choisissez une liste de chaînes publiques ou ajoutez votre propre playlist M3U.") }
     var selectedGroup by remember { mutableStateOf("Toutes") }
+    var libraryTab by remember { mutableStateOf("Toutes") }
+    var favorites by remember { mutableStateOf(LiveTvStore.readChannels(context, "library_favorites")) }
+    var recent by remember { mutableStateOf(LiveTvStore.readChannels(context, "library_recent")) }
 
     val groups = remember(channels) { listOf("Toutes") + channels.map { it.group }.distinct().sorted() }
-    val visibleChannels = remember(channels, search, selectedGroup) {
-        channels.filter {
-            (selectedGroup == "Toutes" || it.group == selectedGroup) &&
+    val libraryChannels = when (libraryTab) {
+        "Favoris" -> favorites
+        "Historique" -> recent
+        else -> channels
+    }
+    val visibleChannels = remember(channels, favorites, recent, libraryTab, search, selectedGroup) {
+        libraryChannels.filter {
+            (libraryTab != "Toutes" || selectedGroup == "Toutes" || it.group == selectedGroup) &&
                 it.name.contains(search, ignoreCase = true)
         }
+    }
+    fun toggleFavorite(channel: LiveChannel) {
+        favorites = if (favorites.any { it.url == channel.url }) favorites.filterNot { it.url == channel.url }
+            else (listOf(channel) + favorites).take(500)
+        LiveTvStore.writeChannels(context, "library_favorites", favorites)
+    }
+    fun recordRecent(channel: LiveChannel) {
+        recent = (listOf(channel) + recent.filterNot { it.url == channel.url }).take(50)
+        LiveTvStore.writeChannels(context, "library_recent", recent)
     }
 
     fun load(url: String) {
@@ -201,6 +242,7 @@ fun LiveTvScreen(controller: MediaController?) {
         if (channel.url.substringBefore("?").endsWith(".m3u8", true)) {
             itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
         }
+        recordRecent(channel)
         player.setMediaItem(itemBuilder.build())
         player.prepare()
         player.play()
@@ -295,10 +337,26 @@ fun LiveTvScreen(controller: MediaController?) {
                 update = { it.player = controller }
             )
         }
-        if (channels.isNotEmpty()) {
-            Text("CHAÎNES · ${channels.size}", color = Color.White, fontWeight = FontWeight.Bold)
+        if (channels.isNotEmpty() || favorites.isNotEmpty() || recent.isNotEmpty()) {
+            Text("MA BIBLIOTHÈQUE TV", color = Color(0xFF19D4C5), fontWeight = FontWeight.Bold)
+            Text("Favoris et historique sont conservés sur cet appareil, même après fermeture de l’application.", color = Color(0xFF9AA8BB), fontSize = 11.sp)
+            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Toutes", "Favoris", "Historique").forEach { tab ->
+                    TextButton(onClick = { libraryTab = tab; selectedGroup = "Toutes" }) {
+                        Text(if (libraryTab == tab) "• $tab" else tab, color = if (libraryTab == tab) Color(0xFF19D4C5) else Color.White)
+                    }
+                }
+            }
+            Text(
+                when (libraryTab) {
+                    "Favoris" -> "MES CHAÎNES FAVORITES · ${favorites.size}"
+                    "Historique" -> "RÉCEMMENT REGARDÉES · ${recent.size}"
+                    else -> "CHAÎNES DISPONIBLES · ${channels.size}"
+                },
+                color = Color.White, fontWeight = FontWeight.Bold
+            )
             OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Rechercher une chaîne") })
-            Row(
+            if (libraryTab == "Toutes") Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -309,20 +367,30 @@ fun LiveTvScreen(controller: MediaController?) {
                 }
             }
             if (visibleChannels.isEmpty()) {
-                Text("Aucune chaîne ne correspond à votre recherche dans cette catégorie.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
+                Text(
+                    when (libraryTab) {
+                        "Favoris" -> "Aucun favori pour le moment. Ouvrez Toutes et appuyez sur ☆ sur une chaîne."
+                        "Historique" -> "Votre historique apparaîtra ici après votre première lecture."
+                        else -> "Aucune chaîne ne correspond à votre recherche dans cette catégorie."
+                    },
+                    color = Color(0xFF9AA8BB), fontSize = 12.sp
+                )
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 visibleChannels.forEach { channel ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth().clickable { play(channel) },
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2A47))
-                    ) {
-                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
+                    val isFavorite = favorites.any { it.url == channel.url }
+                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2A47))) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f).clickable { play(channel) }) {
                                 Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold)
                                 Text(channel.group, color = Color(0xFF9AA8BB), fontSize = 11.sp)
                             }
-                            Text("▶", color = Color(0xFF19D4C5))
+                            TextButton(onClick = { toggleFavorite(channel) }) {
+                                Text(if (isFavorite) "★" else "☆", color = Color(0xFFFFD166), fontSize = 20.sp)
+                            }
+                            TextButton(onClick = { play(channel) }) {
+                                Text("▶", color = Color(0xFF19D4C5))
+                            }
                         }
                     }
                 }
