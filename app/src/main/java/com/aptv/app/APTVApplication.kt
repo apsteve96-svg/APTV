@@ -1,9 +1,7 @@
 package com.aptv.app
 
 import android.app.Application
-import androidx.media3.cast.Cast
 import com.aptv.app.player.DiagnosticsExport
-import com.yinnho.upnpcast.DLNACast
 
 @kotlin.OptIn(androidx.media3.common.util.UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
 class APTVApplication : Application() {
@@ -15,7 +13,5 @@ class APTVApplication : Application() {
             runCatching { DiagnosticsExport.recordFatal(this, thread, throwable) }
             previousHandler?.uncaughtException(thread, throwable)
         }
-        runCatching { Cast.getSingletonInstance(this).initialize() }
-        DLNACast.init(this)
     }
 }
