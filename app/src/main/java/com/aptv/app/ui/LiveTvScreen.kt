@@ -55,18 +55,6 @@ private data class LiveChannel(
     val group: String = "Chaînes"
 )
 
-private data class SatellitePreset(val name: String, val orbital: String)
-
-private val satellitePresets = listOf(
-    SatellitePreset("Eutelsat 7B/7C", "7.0° E"),
-    SatellitePreset("Eutelsat 16A", "16.0° E"),
-    SatellitePreset("Astra 2", "28.2° E"),
-    SatellitePreset("SES-5", "5.0° E"),
-    SatellitePreset("Intelsat 20", "68.5° E"),
-    SatellitePreset("Eutelsat 8 West B", "8.0° W"),
-    SatellitePreset("Autre satellite", "Personnalisé")
-)
-
 private object LiveTvStore {
     private const val PREFS = "aptv_live_tv"
     private fun prefs(context: Context) =
@@ -136,17 +124,10 @@ fun LiveTvScreen(controller: MediaController?) {
     val savedPlaylist = remember { LiveTvStore.get(context, "playlist") }
     var receiver by remember { mutableStateOf(savedReceiver) }
     var playlistUrl by remember { mutableStateOf(savedPlaylist) }
-    var satellite by remember { mutableStateOf(LiveTvStore.get(context, "satellite", "Eutelsat 16A")) }
-    var orbital by remember { mutableStateOf(LiveTvStore.get(context, "orbital", "16.0° E")) }
-    var frequency by remember { mutableStateOf(LiveTvStore.get(context, "frequency")) }
-    var polarization by remember { mutableStateOf(LiveTvStore.get(context, "polarization", "H")) }
-    var symbolRate by remember { mutableStateOf(LiveTvStore.get(context, "symbol_rate")) }
-    var lnb by remember { mutableStateOf(LiveTvStore.get(context, "lnb", "Universal 9750/10600")) }
-    var diseqc by remember { mutableStateOf(LiveTvStore.get(context, "diseqc", "A / 1")) }
     var channels by remember { mutableStateOf(emptyList<LiveChannel>()) }
     var search by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("Ajoutez une playlist M3U ou connectez un récepteur satellite réseau.") }
+    var message by remember { mutableStateOf("Choisissez une liste de chaînes publiques ou ajoutez votre propre playlist M3U.") }
     var selectedGroup by remember { mutableStateOf("Toutes") }
 
     val groups = remember(channels) { listOf("Toutes") + channels.map { it.group }.distinct().sorted() }
@@ -204,12 +185,33 @@ fun LiveTvScreen(controller: MediaController?) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("TÉLÉVISION EN DIRECT", color = Color(0xFF19D4C5), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Text("Internet + satellite", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Les chaînes proviennent de votre playlist ou de votre propre récepteur. Aucune chaîne payante ou source externe n'est fournie par défaut.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
+        Text("Télévision par Internet", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        Text("Accédez aux flux publics disponibles sur Internet. La disponibilité dépend du diffuseur et du pays ; certaines chaînes peuvent être géobloquées ou momentanément hors ligne.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
 
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121D32))) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("1 · Télévision par Internet", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("1 · Chaînes publiques par pays", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Listes publiques IPTV-ORG : sélectionnez un pays pour charger ses chaînes gratuites publiquement référencées.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        "Bénin" to "bj", "Côte d’Ivoire" to "ci", "Sénégal" to "sn",
+                        "Togo" to "tg", "Nigeria" to "ng", "Ghana" to "gh",
+                        "France" to "fr", "Toutes" to "all"
+                    ).forEach { (country, code) ->
+                        TextButton(onClick = {
+                            val url = "https://iptv-org.github.io/iptv/" +
+                                (if (code == "all") "index" else "countries/$code") + ".m3u"
+                            playlistUrl = url
+                            load(url)
+                        }, enabled = !loading) {
+                            Text(country, color = Color(0xFF19D4C5), fontSize = 11.sp)
+                        }
+                    }
+                }
+                Text("Ou ajoutez votre propre liste M3U / M3U8 :", color = Color.White, fontSize = 12.sp)
                 OutlinedTextField(
                     value = playlistUrl, onValueChange = { playlistUrl = it },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
@@ -254,43 +256,7 @@ fun LiveTvScreen(controller: MediaController?) {
             }
         }
 
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121D32))) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("3 · Réglages satellite", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Profil de configuration à appliquer sur le décodeur ou le tuner compatible.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    satellitePresets.forEach { preset ->
-                        Surface(
-                            color = if (satellite == preset.name) Color(0xFF1685FF) else Color(0xFF1B2A47),
-                            shape = RoundedCornerShape(9.dp),
-                            modifier = Modifier.clickable {
-                                satellite = preset.name
-                                orbital = preset.orbital
-                            }
-                        ) {
-                            Text(preset.name, color = Color.White, fontSize = 10.sp, modifier = Modifier.padding(8.dp))
-                        }
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = orbital, onValueChange = { orbital = it }, modifier = Modifier.weight(1f), label = { Text("Position orbitale") }, singleLine = true)
-                    OutlinedTextField(value = polarization, onValueChange = { polarization = it.uppercase(Locale.ROOT) }, modifier = Modifier.weight(1f), label = { Text("Polarisation H/V") }, singleLine = true)
-                }
-                OutlinedTextField(value = frequency, onValueChange = { frequency = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Fréquence (MHz)") }, singleLine = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = symbolRate, onValueChange = { symbolRate = it }, modifier = Modifier.weight(1f), label = { Text("Débit symbole (kS/s)") }, singleLine = true)
-                    OutlinedTextField(value = diseqc, onValueChange = { diseqc = it }, modifier = Modifier.weight(1f), label = { Text("DiSEqC") }, singleLine = true)
-                }
-                OutlinedTextField(value = lnb, onValueChange = { lnb = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Type / oscillateur LNB") }, singleLine = true)
-                Button(onClick = {
-                    LiveTvStore.save(context, mapOf(
-                        "satellite" to satellite, "orbital" to orbital, "frequency" to frequency,
-                        "polarization" to polarization, "symbol_rate" to symbolRate, "lnb" to lnb, "diseqc" to diseqc
-                    ))
-                    message = "Configuration satellite enregistrée sur cet appareil."
-                }, modifier = Modifier.fillMaxWidth()) { Text("Enregistrer les réglages") }
-            }
-        }
+
 
         Text(message, color = Color(0xFF19D4C5), fontSize = 12.sp)
         if (controller?.currentMediaItem != null) {
