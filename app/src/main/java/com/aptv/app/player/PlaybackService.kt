@@ -5,18 +5,15 @@ import androidx.media3.common.C
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.cast.CastPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.aptv.app.settings.PlaybackProfile
 import com.aptv.app.settings.SettingsRepository
 import androidx.media3.common.Player
 
-@kotlin.OptIn(androidx.media3.common.util.UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
 class PlaybackService : MediaSessionService() {
 
     private lateinit var exoPlayer: ExoPlayer
-    private var castPlayer: CastPlayer? = null
     private var mediaSession: MediaSession? = null
 
     override fun onCreate() {
@@ -51,11 +48,7 @@ class PlaybackService : MediaSessionService() {
                 DiagnosticsExport.recordThrowable(this@PlaybackService, "Media3 onPlayerError: ${error.errorCodeName}", error)
             }
         })
-        // Keep ExoPlayer as the local decoder; CastPlayer only routes playback
-        // when the user explicitly selects a Chromecast target.
-        val routedPlayer = CastPlayer.Builder(this).setLocalPlayer(exoPlayer).build()
-        castPlayer = routedPlayer
-        mediaSession = MediaSession.Builder(this, routedPlayer).build()
+        mediaSession = MediaSession.Builder(this, exoPlayer).build()
     }
 
     override fun onGetSession(
@@ -73,7 +66,6 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         mediaSession?.release()
         mediaSession = null
-        castPlayer = null
 
         if (::exoPlayer.isInitialized) {
             exoPlayer.release()
