@@ -170,7 +170,9 @@ private fun SettingsContent(
     modifier: Modifier
 ) {
     val context = LocalContext.current
-    var historyCleared by remember { mutableStateOf(false) }\n    var githubToken by remember { mutableStateOf("") }\n    var githubReportStatus by remember { mutableStateOf("") }
+    var historyCleared by remember { mutableStateOf(false) }
+    var githubToken by remember { mutableStateOf("") }
+    var githubReportStatus by remember { mutableStateOf("") }
 
     Column(
         modifier = modifier
