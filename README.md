@@ -2,7 +2,7 @@
 
 **APTV Ultimate** est une application Android personnelle qui réunit un navigateur Web et un lecteur vidéo basé sur AndroidX Media3 / ExoPlayer.
 
-> Version de travail : **2.2.0** — application en développement.
+> Version de travail : **2.3.0** — application en développement.
 
 ## Fonctionnalités présentes
 
@@ -16,11 +16,12 @@
 - Reprise de lecture et mode Picture-in-Picture.
 - Interface Compose adaptée aux téléphones et aux grands écrans Android TV / Google TV.
 - Sélecteur d’amélioration d’image accessible depuis le lecteur et ses commandes plein écran.
+- Google Cast / Chromecast via Media3 CastPlayer, avec transfert de lecture depuis le lecteur.
+- Découverte DLNA / UPnP sur le réseau local, sélection d’un téléviseur et envoi d’un flux vidéo direct avec commandes de lecture prises en charge.
 
 ## Sécurité et limites
 
-- Le trafic HTTP en clair est désactivé au niveau de l'application.
-- Le contenu mixte HTTP chargé depuis une page HTTPS est bloqué.
+- Les flux HTTP peuvent être utilisés (cleartext activé pour la compatibilité avec certaines sources) ; privilégiez HTTPS lorsque disponible.
 - Google Safe Browsing est activé lorsque la version Android le permet.
 - Les effets GPU Media3 ne s’appliquent pas aux flux protégés par DRM et peuvent être indisponibles selon le décodeur ou le GPU.
 - Le rééchantillonnage Lanczos améliore la mise à l’échelle, mais ne crée pas les détails d’un véritable upscaler neuronal.
@@ -28,6 +29,13 @@
 - La détection matérielle est un filtre de compatibilité prudent, pas une garantie de performances identiques sur tous les appareils.
 - La détection dépend de la manière dont le site diffuse sa vidéo. Les flux chiffrés, DRM, authentifications et restrictions d'accès ne sont pas contournés.
 - Utilisez uniquement des sites, flux et contenus auxquels vous êtes autorisé à accéder.
+
+## Diffusion vers un téléviseur
+
+- Chromecast / Google Cast nécessite un appareil Cast compatible et le téléphone sur le même réseau Wi-Fi. Le récepteur doit pouvoir accéder directement à l’URL du média.
+- DLNA nécessite un téléviseur ou lecteur UPnP/DLNA sur le même réseau local ; la découverte SSDP peut être bloquée par l’isolation Wi-Fi, un VPN, un pare-feu ou le routeur.
+- La diffusion DLNA transmet l’URL du média au téléviseur : les flux exigeant des en-têtes privés, des cookies propres au téléphone, DRM ou une authentification liée à l’application peuvent ne pas être lisibles. Les flux HLS/DASH dépendent aussi du support du téléviseur.
+- Le module DLNA utilise UPnPCast (MIT) et requiert Android 7.0 / API 24 minimum.
 
 ## Technologies
 
@@ -40,7 +48,7 @@
 
 ## Compatibilité
 
-- Android 6.0 (API 23) et versions ultérieures, sous réserve des capacités de l'appareil et du fournisseur WebView.
+- Android 7.0 (API 24) et versions ultérieures, sous réserve des capacités de l'appareil et du fournisseur WebView.
 - Smartphone et appareils Android TV compatibles.
 
 ## Compiler l'application
