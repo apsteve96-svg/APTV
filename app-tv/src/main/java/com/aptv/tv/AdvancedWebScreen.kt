@@ -73,6 +73,7 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
         mutableStateOf(prefs.getString("history", "")?.split("\n")?.filter { it.isNotBlank() } ?: emptyList())
     }
     var showBookmarks by remember { mutableStateOf(false) }
+    var collectionTab by remember { mutableStateOf("favorites") }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var status by remember { mutableStateOf("Navigateur prêt") }
     var detectedVideos by remember { mutableStateOf(emptyList<BrowserVideo>()) }
@@ -224,28 +225,68 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
 
         if (showBookmarks) {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151E2D))) {
-                Column(Modifier.fillMaxWidth().padding(10.dp)) {
-                    Text("FAVORIS ET PAGES RÉCENTES", fontWeight = FontWeight.Bold)
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                        bookmarks.forEach { saved ->
-                            TextButton(onClick = { navigate(saved) }) {
-                                Text(Uri.parse(saved).host ?: saved, maxLines = 1)
-                            }
-                        }
+                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("MES PAGES", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { showBookmarks = false }) { Text("FERMER") }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = collectionTab == "favorites",
+                            onClick = { collectionTab = "favorites" },
+                            label = { Text("★ FAVORIS (" + bookmarks.size + ")") }
+                        )
+                        FilterChip(
+                            selected = collectionTab == "history",
+                            onClick = { collectionTab = "history" },
+                            label = { Text("HISTORIQUE (" + history.size + ")") }
+                        )
                     }
                     HorizontalDivider()
-                    LazyColumn(Modifier.heightIn(max = 110.dp)) {
-                        items(history.take(12)) { visited ->
-                            TextButton(onClick = { navigate(visited) }) {
-                                Text(visited, maxLines = 1)
+                    if (collectionTab == "favorites") {
+                        if (bookmarks.isEmpty()) {
+                            Text("Aucun favori enregistré.", color = Color.LightGray)
+                        } else {
+                            LazyColumn(Modifier.heightIn(max = 190.dp)) {
+                                items(bookmarks, key = { it }) { saved ->
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        TextButton(onClick = { navigate(saved) }, modifier = Modifier.weight(1f)) {
+                                            Text(Uri.parse(saved).host ?: saved, maxLines = 1)
+                                        }
+                                        TextButton(onClick = {
+                                            bookmarks = bookmarks.filterNot { it == saved }
+                                            prefs.edit().putStringSet("bookmarks", bookmarks.toSet()).apply()
+                                        }) { Text("RETIRER") }
+                                    }
+                                }
                             }
+                            TextButton(onClick = {
+                                bookmarks = emptyList()
+                                prefs.edit().remove("bookmarks").apply()
+                            }) { Text("EFFACER TOUS LES FAVORIS") }
                         }
-                    }
-                    if (bookmarks.isNotEmpty()) {
-                        TextButton(onClick = {
-                            bookmarks = emptyList()
-                            prefs.edit().remove("bookmarks").apply()
-                        }) { Text("EFFACER LES FAVORIS") }
+                    } else {
+                        if (history.isEmpty()) {
+                            Text("Aucune page consultée récemment.", color = Color.LightGray)
+                        } else {
+                            LazyColumn(Modifier.heightIn(max = 190.dp)) {
+                                items(history, key = { it }) { visited ->
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        TextButton(onClick = { navigate(visited) }, modifier = Modifier.weight(1f)) {
+                                            Text(visited, maxLines = 1)
+                                        }
+                                        TextButton(onClick = {
+                                            history = history.filterNot { it == visited }
+                                            prefs.edit().putString("history", history.joinToString("\\n")).apply()
+                                        }) { Text("RETIRER") }
+                                    }
+                                }
+                            }
+                            TextButton(onClick = {
+                                history = emptyList()
+                                prefs.edit().remove("history").apply()
+                            }) { Text("EFFACER TOUT L'HISTORIQUE") }
+                        }
                     }
                 }
             }
