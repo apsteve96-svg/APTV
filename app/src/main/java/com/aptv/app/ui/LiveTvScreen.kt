@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -191,7 +193,7 @@ private suspend fun downloadPlaylist(address: String): List<LiveChannel> =
     }
 
 @Composable
-fun LiveTvScreen(controller: MediaController?) {
+fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val savedReceiver = remember { LiveTvStore.get(context, "receiver") }
@@ -275,8 +277,8 @@ fun LiveTvScreen(controller: MediaController?) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF070B16)).verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxSize().background(Color(0xFF070B16)).verticalScroll(rememberScrollState()).padding(if (tvMode) 32.dp else 16.dp),
+        verticalArrangement = Arrangement.spacedBy(if (tvMode) 18.dp else 12.dp)
     ) {
         Text("TÉLÉVISION EN DIRECT", color = Color(0xFF19D4C5), fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Text("Télévision par Internet", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
@@ -440,11 +442,18 @@ fun LiveTvScreen(controller: MediaController?) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 visibleChannels.forEach { channel ->
                     val isFavorite = favorites.any { it.url == channel.url }
+                    var channelFocused by remember(channel.url) { mutableStateOf(false) }
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2A47))) {
-                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f).clickable { play(channel) }) {
-                                Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                Text(channel.group, color = Color(0xFF9AA8BB), fontSize = 11.sp)
+                        Row(Modifier.fillMaxWidth().padding(if (tvMode) 18.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(
+                                Modifier.weight(1f)
+                                    .border(if (channelFocused) 2.dp else 0.dp, if (channelFocused) Color(0xFF19D4C5) else Color.Transparent, RoundedCornerShape(8.dp))
+                                    .onFocusChanged { channelFocused = it.isFocused }
+                                    .clickable { play(channel) }
+                                    .padding(6.dp)
+                            ) {
+                                Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = if (tvMode) 17.sp else 14.sp)
+                                Text(channel.group, color = Color(0xFF9AA8BB), fontSize = if (tvMode) 13.sp else 11.sp)
                             }
                             TextButton(onClick = { toggleFavorite(channel) }) {
                                 Text(if (isFavorite) "★" else "☆", color = Color(0xFFFFD166), fontSize = 20.sp)
