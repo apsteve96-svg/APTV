@@ -284,7 +284,10 @@ private fun TvAction(
 @Composable
 private fun UrlScreen(title: String, hint: String, value: String, onValue: (String) -> Unit,
     action: String, onAction: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(48.dp), verticalArrangement = Arrangement.Center) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(48.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
         Text(title, fontSize = 34.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         Text(hint, color = Color.LightGray, fontSize = 18.sp)
