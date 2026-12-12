@@ -136,7 +136,7 @@ fun AptvSettings(
             ) {
                 SettingsCategory.values().forEach { item ->
                     CategoryItem(
-                        label = item.label,
+                        label = categoryTitle(item, language),
                         selected = item == category,
                         modifier = Modifier
                     ) { category = item }
@@ -145,6 +145,8 @@ fun AptvSettings(
             SettingsContent(
                 category = category,
                 settings = settings,
+                language = language,
+                onLanguageChange = onLanguageChange,
                 update = update,
                 modifier = Modifier
                     .weight(1f)
