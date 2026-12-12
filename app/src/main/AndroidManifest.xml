@@ -21,6 +21,7 @@
         android:name=".APTVApplication"
         android:allowBackup="true"
         android:label="APTV Ultimate"
+        android:banner="@drawable/aptv_banner"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="true"
         android:hardwareAccelerated="true"
