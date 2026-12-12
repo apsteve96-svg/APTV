@@ -173,22 +173,6 @@ private fun UrlScreen(title: String, hint: String, value: String, onValue: (Stri
 }
 
 @Composable
-private fun WebScreen() {
-    AndroidView(
-        factory = { ctx ->
-            WebView(ctx).apply {
-                webViewClient = WebViewClient()
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                settings.mediaPlaybackRequiresUserGesture = false
-                loadUrl("http://fawanews.sc")
-            }
-        },
-        modifier = Modifier.fillMaxSize()
-    )
-}
-
-@Composable
 private fun VideoScreen(uri: Uri, onPlayer: (ExoPlayer) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val trackSelector = remember(context) { DefaultTrackSelector(context) }
