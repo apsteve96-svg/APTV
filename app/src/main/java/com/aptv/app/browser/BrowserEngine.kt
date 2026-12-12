@@ -45,6 +45,14 @@ class BrowserEngine(
         }
     }
 
+    fun closePopupWindow(id: Int) {
+        closePopup(id)
+    }
+
+    fun closeAllPopups() {
+        popupViews.keys.toList().forEach { closePopup(it) }
+    }
+
     fun closeActivePopup(): Boolean {
         val id = activePopupId ?: return false
         closePopup(id)
