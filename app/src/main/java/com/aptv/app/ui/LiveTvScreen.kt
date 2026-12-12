@@ -2,6 +2,9 @@ package com.aptv.app.ui
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,8 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -199,7 +200,7 @@ fun LiveTvScreen(controller: MediaController?) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF070B16)).padding(16.dp),
+        modifier = Modifier.fillMaxSize().background(Color(0xFF070B16)).verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("TÉLÉVISION EN DIRECT", color = Color(0xFF19D4C5), fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -257,8 +258,8 @@ fun LiveTvScreen(controller: MediaController?) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("3 · Réglages satellite", color = Color.White, fontWeight = FontWeight.Bold)
                 Text("Profil de configuration à appliquer sur le décodeur ou le tuner compatible.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    satellitePresets.take(4).forEach { preset ->
+                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    satellitePresets.forEach { preset ->
                         Surface(
                             color = if (satellite == preset.name) Color(0xFF1685FF) else Color(0xFF1B2A47),
                             shape = RoundedCornerShape(9.dp),
@@ -309,8 +310,8 @@ fun LiveTvScreen(controller: MediaController?) {
                     }
                 }
             }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(visibleChannels) { channel ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                visibleChannels.forEach { channel ->
                     Card(
                         modifier = Modifier.fillMaxWidth().clickable { play(channel) },
                         colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2A47))
