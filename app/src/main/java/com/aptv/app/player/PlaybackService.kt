@@ -57,7 +57,8 @@ class PlaybackService : MediaSessionService() {
             override fun onPlayerError(error: PlaybackException) {
                 val networkFailure = generateSequence(error as Throwable?) { it.cause }
                     .any { it is IOException }
-                if (!networkFailure || retryCount >= 3) return
+                if (!SettingsRepository.load(this@PlaybackService).automaticReconnect ||
+                    !networkFailure || retryCount >= 3) return
 
                 retryCount += 1
                 val attempt = retryCount
