@@ -184,6 +184,7 @@ fun AptvVideoSurface(
     var showDlnaPicker by remember { mutableStateOf(false) }
     var dlnaDevices by remember { mutableStateOf<List<DLNACast.Device>>(emptyList()) }
     var dlnaScanning by remember { mutableStateOf(false) }
+    var dlnaConnected by remember { mutableStateOf(false) }
     var dlnaMessage by remember { mutableStateOf<String?>(null) }
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
     val context = LocalContext.current
@@ -314,6 +315,27 @@ fun AptvVideoSurface(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (dlnaScanning) Text("Recherche des appareils sur le réseau local…")
                     dlnaMessage?.let { Text(it) }
+                    if (dlnaConnected) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TextButton(onClick = {
+                                coroutineScope.launch {
+                                    dlnaMessage = if (DLNACast.pause()) "Lecture mise en pause sur le téléviseur." else "Pause non prise en charge."
+                                }
+                            }) { Text("Pause") }
+                            TextButton(onClick = {
+                                coroutineScope.launch {
+                                    dlnaMessage = if (DLNACast.play()) "Lecture reprise sur le téléviseur." else "Reprise impossible."
+                                }
+                            }) { Text("Lire") }
+                            TextButton(onClick = {
+                                coroutineScope.launch {
+                                    val stopped = DLNACast.stop()
+                                    dlnaConnected = false
+                                    dlnaMessage = if (stopped) "Diffusion arrêtée." else "Arrêt non confirmé par le téléviseur."
+                                }
+                            }) { Text("Arrêter") }
+                        }
+                    }
                     dlnaDevices.forEach { device ->
                         TextButton(
                             onClick = {
@@ -333,7 +355,9 @@ fun AptvVideoSurface(
                                                 options = CastOptions(mimeType = mime)
                                             )
                                             dlnaMessage = if (sent) {
-                                                "Lecture envoyée à ${device.name}."
+                                                dlnaConnected = true
+                                                controller?.pause()
+                                                "Lecture envoyée à " + device.name + "."
                                             } else {
                                                 "Le téléviseur a refusé ce format ou cette adresse."
                                             }
