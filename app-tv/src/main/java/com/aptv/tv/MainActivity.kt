@@ -449,57 +449,60 @@ private fun DownloadsScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 44.dp, vertical = 26.dp)) {
-        Text("TÉLÉCHARGEMENTS", fontSize = 32.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(8.dp))
-        Text("Les fichiers sont enregistrés dans l'espace privé APTV de la télévision.",
-            color = Color.LightGray, fontSize = 16.sp)
-        Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(value, onValue, modifier = Modifier.weight(1f), singleLine = true,
-                label = { Text("Adresse directe du fichier vidéo") })
-            TvAction("TÉLÉCHARGER", onDownload, Modifier.width(190.dp))
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 44.dp, vertical = 22.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("TÉLÉCHARGEMENTS", fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                Text("Les fichiers sont enregistrés dans l'espace privé APTV de la télévision.", color = Color.LightGray, fontSize = 16.sp)
+            }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(notice, color = Color(0xFF42D6A4), fontSize = 14.sp)
-        Spacer(Modifier.height(12.dp))
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(value, onValue, modifier = Modifier.weight(1f), singleLine = true,
+                    label = { Text("Adresse directe du fichier vidéo") })
+                TvAction("TÉLÉCHARGER", onDownload, Modifier.width(190.dp))
+            }
+        }
+        item { Text(notice, color = Color(0xFF42D6A4), fontSize = 14.sp) }
         if (downloads.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Aucun téléchargement pour le moment.", color = Color.LightGray, fontSize = 20.sp)
+            item {
+                Box(Modifier.fillMaxWidth().height(220.dp), contentAlignment = Alignment.Center) {
+                    Text("Aucun téléchargement pour le moment.", color = Color.LightGray, fontSize = 20.sp)
+                }
             }
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(downloads, key = { it.id }) { item ->
-                    val fraction = if (item.total > 0) (item.downloaded.toFloat() / item.total).coerceIn(0f, 1f) else 0f
-                    val stateText = when (item.status) {
-                        DownloadManager.STATUS_PENDING -> "En attente"
-                        DownloadManager.STATUS_RUNNING -> "Téléchargement : ${(fraction * 100).toInt()} %"
-                        DownloadManager.STATUS_PAUSED -> "En pause par le gestionnaire Android"
-                        DownloadManager.STATUS_SUCCESSFUL -> "Terminé"
-                        DownloadManager.STATUS_FAILED -> "Échec du téléchargement"
-                        else -> "État inconnu"
-                    }
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151E2D))) {
-                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(item.title, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                Spacer(Modifier.height(5.dp))
-                                Text(stateText, color = Color.LightGray, fontSize = 13.sp)
-                                if (item.status == DownloadManager.STATUS_RUNNING || item.status == DownloadManager.STATUS_PENDING) {
-                                    Spacer(Modifier.height(6.dp))
-                                    LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
-                                }
+            items(downloads, key = { it.id }) { item ->
+                val fraction = if (item.total > 0) (item.downloaded.toFloat() / item.total).coerceIn(0f, 1f) else 0f
+                val stateText = when (item.status) {
+                    DownloadManager.STATUS_PENDING -> "En attente"
+                    DownloadManager.STATUS_RUNNING -> "Téléchargement : ${(fraction * 100).toInt()} %"
+                    DownloadManager.STATUS_PAUSED -> "En pause par le gestionnaire Android"
+                    DownloadManager.STATUS_SUCCESSFUL -> "Terminé"
+                    DownloadManager.STATUS_FAILED -> "Échec du téléchargement"
+                    else -> "État inconnu"
+                }
+                Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151E2D)), shape = RoundedCornerShape(12.dp)) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(item.title, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(stateText, color = Color.LightGray, fontSize = 13.sp)
+                            if (item.status == DownloadManager.STATUS_RUNNING || item.status == DownloadManager.STATUS_PENDING) {
+                                LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
                             }
-                            Spacer(Modifier.width(10.dp))
-                            if (item.status == DownloadManager.STATUS_SUCCESSFUL && !item.localUri.isNullOrBlank()) {
-                                TextButton(onClick = { onPlay(Uri.parse(item.localUri)) }) { Text("LIRE") }
-                            }
-                            TextButton(onClick = { manager.remove(item.id) }) { Text("SUPPRIMER") }
                         }
+                        Spacer(Modifier.width(10.dp))
+                        if (item.status == DownloadManager.STATUS_SUCCESSFUL && !item.localUri.isNullOrBlank()) {
+                            TextButton(onClick = { onPlay(Uri.parse(item.localUri)) }, modifier = Modifier.focusable()) { Text("LIRE") }
+                        }
+                        TextButton(onClick = { manager.remove(item.id) }, modifier = Modifier.focusable()) { Text("SUPPRIMER") }
                     }
                 }
             }
         }
+        item { Spacer(Modifier.height(18.dp)) }
     }
 }
 
