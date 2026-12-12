@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -50,6 +51,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.cast.MediaRouteButton
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -161,6 +163,7 @@ private fun applyQuality(player: Player, option: QualityOption?) {
     player.trackSelectionParameters = builder.build()
 }
 
+@OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 fun AptvVideoSurface(
     controller: MediaController?,
@@ -246,6 +249,7 @@ fun AptvVideoSurface(
         }
 
         Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MediaRouteButton(modifier = Modifier.size(48.dp))
             OutlinedButton(
                 onClick = { showQuality = true },
                 enabled = controller != null && options.isNotEmpty()
@@ -393,6 +397,7 @@ private fun FullscreenPlayer(
                         .padding(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    MediaRouteButton(modifier = Modifier.size(48.dp))
                     if (qualityAvailable) OutlinedButton(onClick = onQuality) { Text("Qualité") }
                     if (audioAvailable) OutlinedButton(onClick = onAudio) { Text("Audio") }
                     if (subtitlesAvailable) OutlinedButton(onClick = onSubtitles) { Text("Sous-titres") }
