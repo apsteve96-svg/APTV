@@ -3,6 +3,7 @@ package com.aptv.app.player
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -22,7 +23,13 @@ class PlaybackService : MediaSessionService() {
 
         val loadControl = BufferProfiles.createLoadControl(profile)
 
-        exoPlayer = ExoPlayer.Builder(this)
+        // Some HLS sources use video codecs that the first hardware decoder
+        // cannot initialize. Allow Media3 to try the next compatible decoder
+        // instead of leaving audio playing with a black video surface.
+        val renderersFactory = DefaultRenderersFactory(this)
+            .setEnableDecoderFallback(true)
+
+        exoPlayer = ExoPlayer.Builder(this, renderersFactory)
             .setLoadControl(loadControl)
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
