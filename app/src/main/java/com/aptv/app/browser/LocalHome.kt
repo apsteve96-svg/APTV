@@ -9,6 +9,12 @@ object LocalHome {
 
     private data class Tile(val name: String, val url: String, val color: String)
 
+    private val FREE_STREAMING = listOf(
+        Tile("Plex", "https://watch.plex.tv/on-demand", "#E5A00D"),
+        Tile("Filmzie", "https://filmzie.com/home", "#00A99D"),
+        Tile("Films classiques", "https://archive.org/details/feature_films", "#526B9B")
+    )
+
     private val DEFAULTS = listOf(
         Tile("YouTube", "https://www.youtube.com", "#E62117"),
         Tile("Twitch", "https://www.twitch.tv", "#9146FF"),
@@ -41,7 +47,9 @@ object LocalHome {
 
         val sb = StringBuilder()
         sb.append(PAGE_HEAD)
-        sb.append("<h2>Sites favoris</h2><div class=\"row\">")
+        sb.append("<h2>Films et séries gratuits</h2><div class=\"row\">")
+        FREE_STREAMING.forEach { sb.append(tileHtml(it)) }
+        sb.append("</div><h2>Sites favoris</h2><div class=\"row\">")
         (DEFAULTS + favorites).forEach { sb.append(tileHtml(it)) }
         sb.append("</div><h2>Derniers sites visités</h2>")
         if (recent.isEmpty()) {
