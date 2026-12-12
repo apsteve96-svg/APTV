@@ -11,6 +11,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import org.json.JSONArray
+import kotlinx.coroutines.delay
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
@@ -31,9 +33,31 @@ import androidx.compose.ui.viewinterop.AndroidView
 
 private const val WEB_HOME = "http://fawanews.sc"
 private const val SEARCH_HOME = "https://html.duckduckgo.com/html/?q="
+private data class BrowserVideo(val url: String, val title: String)
+
+private const val VIDEO_SCAN_SCRIPT = """
+(function() {
+  const found = new Map();
+  const add = (url, title) => {
+    if (!url || !/^https?:/i.test(url)) return;
+    const clean = url.split('#')[0];
+    if (/\.(m3u8|mp4|mpd|m4v|webm|mov)(\?|$)/i.test(clean) ||
+        /googlevideo\.com\/videoplayback/i.test(clean)) {
+      if (!found.has(clean)) found.set(clean, (title || 'Vidéo détectée').slice(0, 100));
+    }
+  };
+  document.querySelectorAll('video').forEach((v, i) => {
+    add(v.currentSrc || v.src, v.getAttribute('aria-label') || v.title || ('Vidéo ' + (i + 1)));
+    v.querySelectorAll('source').forEach(s => add(s.src, s.title || v.title || ('Vidéo ' + (i + 1))));
+  });
+  document.querySelectorAll('source').forEach((s, i) => add(s.src, s.title || ('Source vidéo ' + (i + 1))));
+  performance.getEntriesByType('resource').forEach(e => add(e.name, 'Flux vidéo'));
+  return Array.from(found, ([url, title]) => ({url, title})).slice(0, 12);
+})()
+"""
 
 @Composable
-fun WebScreen() {
+fun WebScreen(onPlayDetected: (Uri) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("aptv_tv_browser", Context.MODE_PRIVATE) }
     var address by remember { mutableStateOf(WEB_HOME) }
@@ -51,6 +75,29 @@ fun WebScreen() {
     var showBookmarks by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var status by remember { mutableStateOf("Navigateur prêt") }
+    var detectedVideos by remember { mutableStateOf(emptyList<BrowserVideo>()) }
+
+    LaunchedEffect(webView) {
+        while (true) {
+            val current = webView
+            if (current != null) {
+                current.evaluateJavascript(VIDEO_SCAN_SCRIPT) { raw ->
+                    try {
+                        val array = JSONArray(raw ?: "[]")
+                        val found = (0 until array.length()).mapNotNull { index ->
+                            val item = array.optJSONObject(index) ?: return@mapNotNull null
+                            val url = item.optString("url")
+                            if (url.startsWith("http://") || url.startsWith("https://")) {
+                                BrowserVideo(url, item.optString("title", "Vidéo détectée"))
+                            } else null
+                        }.distinctBy { it.url }.take(12)
+                        detectedVideos = found
+                    } catch (_: Exception) { }
+                }
+            }
+            delay(1800)
+        }
+    }
 
     fun normalizeAddress(input: String): String {
         val value = input.trim()
@@ -151,6 +198,28 @@ fun WebScreen() {
                 progress = { progress / 100f },
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+
+        if (detectedVideos.isNotEmpty()) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF152A2A))) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("VIDÉOS DÉTECTÉES", color = Color(0xFF42D6A4), fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(8.dp))
+                        Text("\${detectedVideos.size} flux", color = Color.LightGray, fontSize = 12.sp)
+                    }
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                        detectedVideos.forEachIndexed { index, video ->
+                            Button(
+                                onClick = { onPlayDetected(Uri.parse(video.url)) },
+                                modifier = Modifier.padding(end = 8.dp).focusable()
+                            ) {
+                                Text("▶ \${video.title.ifBlank { "Vidéo \${index + 1}" }}", maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         if (showBookmarks) {
