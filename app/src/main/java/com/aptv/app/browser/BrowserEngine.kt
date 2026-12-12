@@ -9,20 +9,148 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.os.Message
+
+data class BrowserWindowInfo(val id: Int, val title: String, val url: String)
 
 class BrowserEngine(
     context: Context,
     private val onVideoDetected: (DetectedVideo) -> Unit,
     private val onPageChanged: (String, String) -> Unit = { _, _ -> },
     private val onLoadingChanged: (Boolean) -> Unit = {},
-    private val onNavigationChanged: (Boolean, Boolean) -> Unit = { _, _ -> }
+    private val onNavigationChanged: (Boolean, Boolean) -> Unit = { _, _ -> },
+    private val onWindowsChanged: (List<BrowserWindowInfo>, Int?) -> Unit = { _, _ -> }
 ) {
     private val bridge = VideoDetectionBridge { video ->
         com.aptv.app.player.StreamContext.remember(video.url)
         onVideoDetected(video)
     }
 
+    private val appContext = context.applicationContext
+    private val popupViews = linkedMapOf<Int, WebView>()
+    private var nextPopupId = 1
+    private var activePopupId: Int? = null
     val webView: WebView = createWebView(context)
+
+    fun activeWebView(): WebView = activePopupId?.let { popupViews[it] } ?: webView
+    fun popupWindows(): List<BrowserWindowInfo> = popupViews.map { (id, view) ->
+        BrowserWindowInfo(id, view.title?.takeIf { it.isNotBlank() } ?: "Nouvelle fenêtre", view.url ?: "")
+    }
+    fun activeWindowId(): Int? = activePopupId
+    fun hasPopupWindows(): Boolean = popupViews.isNotEmpty()
+
+    fun selectWindow(id: Int?) {
+        if (id == null || popupViews.containsKey(id)) {
+            activePopupId = id
+            notifyWindows()
+        }
+    }
+
+    fun closeActivePopup(): Boolean {
+        val id = activePopupId ?: return false
+        closePopup(id)
+        return true
+    }
+
+    fun handleBack(): Boolean {
+        val current = activeWebView()
+        if (current.canGoBack()) {
+            current.goBack()
+            return true
+        }
+        if (activePopupId != null) return closeActivePopup()
+        return false
+    }
+
+    private fun notifyWindows() {
+        onWindowsChanged(popupWindows(), activePopupId)
+        notifyNavigation(activeWebView())
+    }
+
+    private fun closePopup(id: Int) {
+        val view = popupViews.remove(id) ?: return
+        view.stopLoading()
+        view.webChromeClient = null
+        view.webViewClient = null
+        view.removeJavascriptInterface("APTVBridge")
+        view.loadUrl("about:blank")
+        view.destroy()
+        if (activePopupId == id) activePopupId = popupViews.keys.lastOrNull()
+        notifyWindows()
+    }
+
+    private fun createPopupWebView(context: Context, id: Int): WebView {
+        return WebView(context).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.loadsImagesAutomatically = true
+            settings.mediaPlaybackRequiresUserGesture = true
+            settings.javaScriptCanOpenWindowsAutomatically = true
+            settings.setSupportMultipleWindows(true)
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) settings.safeBrowsingEnabled = true
+            addJavascriptInterface(bridge, "APTVBridge")
+            webChromeClient = object : WebChromeClient() {
+                override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message?): Boolean {
+                    return createPopupWindow(context, resultMsg)
+                }
+
+                override fun onReceivedTitle(view: WebView?, title: String?) {
+                    onPageChanged(title ?: "", view?.url ?: "")
+                    notifyWindows()
+                }
+                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                    onLoadingChanged(newProgress < 100)
+                    notifyWindows()
+                }
+                override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message?): Boolean {
+                    return createPopupWindow(context, resultMsg)
+                }
+                override fun onCloseWindow(window: WebView?) {
+                    val closingId = popupViews.entries.firstOrNull { it.value === window }?.key
+                    if (closingId != null) closePopup(closingId)
+                }
+            }
+            webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                    bridge.clearDetected()
+                    onLoadingChanged(true)
+                    onPageChanged(view?.title ?: "", url ?: "")
+                    notifyWindows()
+                }
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    onLoadingChanged(false)
+                    onPageChanged(view?.title ?: "", url ?: "")
+                    installVideoObserver(view)
+                    notifyWindows()
+                }
+                override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): android.webkit.WebResourceResponse? {
+                    request?.url?.toString()?.let { bridge.inspect(it, "Ressource détectée") }
+                    return null
+                }
+            }
+        }
+    }
+
+    private fun createPopupWindow(context: Context, resultMsg: Message?): Boolean {
+        if (resultMsg == null) return false
+        val id = nextPopupId++
+        val popup = createPopupWebView(context, id)
+        popupViews[id] = popup
+        activePopupId = id
+        val transport = resultMsg.obj as? WebView.WebViewTransport ?: run {
+            popupViews.remove(id)
+            popup.destroy()
+            activePopupId = popupViews.keys.lastOrNull()
+            return false
+        }
+        transport.webView = popup
+        resultMsg.sendToTarget()
+        notifyWindows()
+        return true
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun createWebView(context: Context): WebView {
@@ -32,8 +160,8 @@ class BrowserEngine(
                 domStorageEnabled = true
                 loadsImagesAutomatically = true
                 mediaPlaybackRequiresUserGesture = true
-                javaScriptCanOpenWindowsAutomatically = false
-                setSupportMultipleWindows(false)
+                javaScriptCanOpenWindowsAutomatically = true
+                setSupportMultipleWindows(true)
                 allowFileAccess = false
                 allowContentAccess = false
 
@@ -54,6 +182,11 @@ class BrowserEngine(
                 ) {
                     onLoadingChanged(newProgress < 100)
                     notifyNavigation(view)
+                }
+
+                override fun onCloseWindow(window: WebView?) {
+                    val closingId = popupViews.entries.firstOrNull { it.value === window }?.key
+                    if (closingId != null) closePopup(closingId)
                 }
 
                 override fun onReceivedTitle(
@@ -218,7 +351,7 @@ class BrowserEngine(
     }
 
     fun goBack() {
-        if (webView.canGoBack()) webView.goBack()
+        handleBack()
     }
 
     fun goForward() {
@@ -233,13 +366,20 @@ class BrowserEngine(
         webView.loadDataWithBaseURL("about:blank", html, "text/html", "UTF-8", null)
     }
 
-    fun canGoBack(): Boolean = webView.canGoBack()
+    fun canGoBack(): Boolean = activeWebView().canGoBack()
 
-    fun canGoForward(): Boolean = webView.canGoForward()
+    fun canGoForward(): Boolean = activeWebView().canGoForward()
 
-    fun currentUrl(): String = webView.url ?: ""
+    fun currentUrl(): String = activeWebView().url ?: ""
 
     fun destroy() {
+        popupViews.values.toList().forEach { view ->
+            view.stopLoading()
+            view.removeJavascriptInterface("APTVBridge")
+            view.destroy()
+        }
+        popupViews.clear()
+        activePopupId = null
         webView.stopLoading()
         webView.removeJavascriptInterface("APTVBridge")
         webView.destroy()
