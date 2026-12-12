@@ -80,7 +80,6 @@ class BrowserEngine(
         view.loadUrl("about:blank")
         view.removeJavascriptInterface("APTVBridge")
         view.webChromeClient = null
-        view.webViewClient = null
         view.destroy()
         if (activePopupId == id) activePopupId = popupViews.keys.lastOrNull()
         notifyWindows()
