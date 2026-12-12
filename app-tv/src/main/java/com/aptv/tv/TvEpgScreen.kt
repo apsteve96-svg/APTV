@@ -231,61 +231,77 @@ fun TvEpgScreen(onPlay: (Uri) -> Unit) {
             .sortedBy { it.start }.take(30).toList()
     }
 
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("GUIDE DES PROGRAMMES", color = Color(0xFF42D6A4), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Programme en cours · ensuite · horaires locaux", color = Color.LightGray, fontSize = 14.sp)
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("GUIDE DES PROGRAMMES", color = Color(0xFF42D6A4), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Programme en cours · ensuite · horaires locaux", color = Color.LightGray, fontSize = 14.sp)
+                }
+                if (loading) CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+                else TextButton(onClick = { refreshGuide() }, modifier = Modifier.focusable()) { Text("↻ ACTUALISER") }
             }
-            if (loading) CircularProgressIndicator()
-            else TextButton(onClick = { refreshGuide() }) { Text("↻ ACTUALISER") }
         }
-        OutlinedTextField(
-            value = guideUrl,
-            onValueChange = { guideUrl = it },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text("Adresse du guide XMLTV (XML ou XML.GZ)") }
-        )
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AssistChip(onClick = { guideUrl = DEFAULT_EPG_URL }, label = { Text("Guide communautaire") })
-            AssistChip(onClick = { guideUrl = "https://epg.kanya.io/ke/guide.xml" }, label = { Text("Kenya") })
-            AssistChip(onClick = { guideUrl = "https://epg.kanya.io/us/guide.xml" }, label = { Text("États-Unis") })
-            Button(onClick = { refreshGuide() }, enabled = !loading && guideUrl.startsWith("http")) { Text("CHARGER LE GUIDE") }
+        item {
+            OutlinedTextField(
+                value = guideUrl, onValueChange = { guideUrl = it },
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text("Adresse du guide XMLTV (XML ou XML.GZ)") }
+            )
         }
-        Text(status + if (loadedAt.isNotBlank()) " · Actualisé à $loadedAt" else "", color = Color(0xFF42D6A4), fontSize = 12.sp)
+        item {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(onClick = { guideUrl = DEFAULT_EPG_URL }, label = { Text("Guide communautaire") }, modifier = Modifier.focusable())
+                AssistChip(onClick = { guideUrl = "https://epg.kanya.io/ke/guide.xml" }, label = { Text("Kenya") }, modifier = Modifier.focusable())
+                AssistChip(onClick = { guideUrl = "https://epg.kanya.io/us/guide.xml" }, label = { Text("États-Unis") }, modifier = Modifier.focusable())
+                Button(onClick = { refreshGuide() }, enabled = !loading && guideUrl.startsWith("http"), modifier = Modifier.focusable()) { Text("CHARGER LE GUIDE") }
+            }
+        }
+        item {
+            Text(status + if (loadedAt.isNotBlank()) " · Actualisé à $loadedAt" else "", color = Color(0xFF42D6A4), fontSize = 12.sp)
+        }
         if (channels.isEmpty()) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Text("Aucune chaîne enregistrée. Ouvrez d'abord BIBLIOTHÈQUE TV et chargez une playlist.", color = Color.LightGray, fontSize = 18.sp)
+            item {
+                Box(Modifier.fillMaxWidth().height(190.dp), contentAlignment = Alignment.Center) {
+                    Text("Aucune chaîne enregistrée. Ouvrez d'abord BIBLIOTHÈQUE TV et chargez une playlist.", color = Color.LightGray, fontSize = 18.sp)
+                }
             }
         } else {
-            OutlinedTextField(
-                value = search, onValueChange = { search = it },
-                modifier = Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text("Rechercher une chaîne") }
-            )
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            item {
+                OutlinedTextField(
+                    value = search, onValueChange = { search = it },
+                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("Rechercher une chaîne") }
+                )
+            }
+            if (visibleChannels.isEmpty()) {
+                item {
+                    Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) {
+                        Text("Aucune chaîne ne correspond à cette recherche.", color = Color.LightGray, fontSize = 16.sp)
+                    }
+                }
+            } else {
                 items(visibleChannels, key = { it.url }) { channel ->
                     val schedule = programmesFor(channel)
                     val current = schedule.firstOrNull { it.start <= now && it.stop > now }
                     val next = schedule.firstOrNull { it.start > now }
                     val isSelected = selectedChannel == channel.url
                     Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (isSelected) Color(0xFF203A3A) else Color(0xFF151E2D)
-                        ),
+                        modifier = Modifier.fillMaxWidth().focusable(),
+                        colors = CardDefaults.cardColors(containerColor = if (isSelected) Color(0xFF203A3A) else Color(0xFF151E2D)),
+                        shape = RoundedCornerShape(12.dp),
                         onClick = { selectedChannel = if (isSelected) "" else channel.url }
                     ) {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(channel.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
                                     Text(channel.group, color = Color.LightGray, fontSize = 11.sp)
                                 }
-                                TextButton(onClick = { onPlay(Uri.parse(channel.url)) }) { Text("REGARDER") }
+                                TextButton(onClick = { onPlay(Uri.parse(channel.url)) }, modifier = Modifier.focusable()) { Text("REGARDER") }
                             }
                             if (current != null) {
                                 Text("EN COURS · ${formatEpgTime(current.start)}–${formatEpgTime(current.stop)}", color = Color(0xFF42D6A4), fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -295,7 +311,6 @@ fun TvEpgScreen(onPlay: (Uri) -> Unit) {
                                 Text("Aucun programme en cours renseigné", color = Color.LightGray, fontSize = 12.sp)
                             }
                             if (next != null) {
-                                Spacer(Modifier.height(3.dp))
                                 Text("ENSUITE · ${formatEpgTime(next.start)}", color = Color(0xFF8DA8C8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 Text(next.title, color = Color.White, fontSize = 13.sp)
                             }
@@ -317,5 +332,6 @@ fun TvEpgScreen(onPlay: (Uri) -> Unit) {
                 }
             }
         }
+        item { Spacer(Modifier.height(18.dp)) }
     }
 }
