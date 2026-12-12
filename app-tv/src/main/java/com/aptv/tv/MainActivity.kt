@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
 
 class MainActivity : ComponentActivity() {
@@ -187,12 +188,16 @@ private fun WebScreen() {
 @Composable
 private fun VideoScreen(uri: Uri, onPlayer: (ExoPlayer) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val exo = remember(uri) {
-        ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(uri))
-            prepare()
-            playWhenReady = true
-        }
+    val trackSelector = remember(context) { DefaultTrackSelector(context) }
+    val exo = remember(uri, trackSelector) {
+        ExoPlayer.Builder(context)
+            .setTrackSelector(trackSelector)
+            .build()
+            .apply {
+                setMediaItem(MediaItem.fromUri(uri))
+                prepare()
+                playWhenReady = true
+            }
     }
     DisposableEffect(exo) {
         onPlayer(exo)
