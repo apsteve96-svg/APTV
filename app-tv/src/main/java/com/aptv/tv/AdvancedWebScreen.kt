@@ -277,7 +277,7 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
                                         }
                                         TextButton(onClick = {
                                             history = history.filterNot { it == visited }
-                                            prefs.edit().putString("history", history.joinToString("\\n")).apply()
+                                            prefs.edit().putString("history", history.joinToString("\n")).apply()
                                         }) { Text("RETIRER") }
                                     }
                                 }
