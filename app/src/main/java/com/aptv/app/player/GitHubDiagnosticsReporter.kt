@@ -120,7 +120,7 @@ object GitHubDiagnosticsReporter {
             connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
             val json = JSONObject().put("title", title).put("body", body)
-            OutputStreamWriter(connection.outputStream, Charsets.UTF_8).use { it.write(json.toString()) }
+            OutputStreamWriter(connection.outputStream, "UTF-8").use { it.write(json.toString()) }
             connection.responseCode in 200..299
         } finally {
             connection.disconnect()
