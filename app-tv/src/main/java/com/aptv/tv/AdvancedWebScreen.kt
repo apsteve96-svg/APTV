@@ -206,7 +206,7 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("VIDÉOS DÉTECTÉES", color = Color(0xFF42D6A4), fontWeight = FontWeight.Bold)
                         Spacer(Modifier.width(8.dp))
-                        Text("\${detectedVideos.size} flux", color = Color.LightGray, fontSize = 12.sp)
+                        Text(detectedVideos.size.toString() + " flux", color = Color.LightGray, fontSize = 12.sp)
                     }
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                         detectedVideos.forEachIndexed { index, video ->
@@ -214,7 +214,7 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
                                 onClick = { onPlayDetected(Uri.parse(video.url)) },
                                 modifier = Modifier.padding(end = 8.dp).focusable()
                             ) {
-                                Text("▶ \${video.title.ifBlank { "Vidéo \${index + 1}" }}", maxLines = 1)
+                                Text("▶ " + video.title.ifBlank { "Vidéo " + (index + 1) }, maxLines = 1)
                             }
                         }
                     }
