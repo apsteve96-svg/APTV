@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -72,7 +73,8 @@ fun AptvLogo(modifier: Modifier = Modifier, logoSize: Dp = 36.dp) {
 fun AptvTopBar(
     items: List<String>,
     selected: Int,
-    onSelect: (Int) -> Unit
+    onSelect: (Int) -> Unit,
+    tvMode: Boolean = false
 ) {
     Row(
         modifier = Modifier
@@ -107,7 +109,8 @@ fun AptvTopBar(
                 AptvNavItem(
                     label = label,
                     selected = index == selected,
-                    onClick = { onSelect(index) }
+                    onClick = { onSelect(index) },
+                    tvMode = tvMode
                 )
             }
         }
@@ -115,7 +118,7 @@ fun AptvTopBar(
 }
 
 @Composable
-private fun AptvNavItem(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun AptvNavItem(label: String, selected: Boolean, onClick: () -> Unit, tvMode: Boolean) {
     var focused by remember { mutableStateOf(false) }
     val background by animateColorAsState(
         targetValue = when {
@@ -136,13 +139,18 @@ private fun AptvNavItem(label: String, selected: Boolean, onClick: () -> Unit) {
                 shape = shape
             )
             .onFocusChanged { focused = it.isFocused }
+            .graphicsLayer {
+                val scale = if (focused && tvMode) 1.06f else 1f
+                scaleX = scale
+                scaleY = scale
+            }
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp)
+            .padding(horizontal = if (tvMode) 18.dp else 14.dp, vertical = if (tvMode) 13.dp else 9.dp)
     ) {
         Text(
             text = label,
             color = if (selected) AptvColors.TextMain else AptvColors.TextMuted,
-            fontSize = 14.sp,
+            fontSize = if (tvMode) 17.sp else 14.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
         )
     }
