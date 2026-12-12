@@ -18,7 +18,12 @@ data class APTVSettings(
     val saveHistory: Boolean = true,
     val hardwareAcceleration: Boolean = true,
     val keepScreenOn: Boolean = true,
-    val videoEnhancementMode: VideoEnhancementMode = VideoEnhancementMode.STANDARD
+    val videoEnhancementMode: VideoEnhancementMode = VideoEnhancementMode.STANDARD,
+    val liveDelayEnabled: Boolean = true,
+    val liveTargetOffsetMs: Long = 30_000L,
+    val automaticQuality: Boolean = true,
+    val adaptiveNetwork: Boolean = true,
+    val automaticReconnect: Boolean = true
 )
 
 fun profileLabel(profile: PlaybackProfile): String = when (profile) {
@@ -70,7 +75,12 @@ object SettingsRepository {
                 VideoEnhancementMode.valueOf(prefs.getString("video_enhancement_mode", "STANDARD") ?: "STANDARD")
             } catch (_: Exception) {
                 VideoEnhancementMode.STANDARD
-            }
+            },
+            liveDelayEnabled = prefs.getBoolean("live_delay_enabled", true),
+            liveTargetOffsetMs = prefs.getLong("live_target_offset_ms", 30_000L).coerceIn(0L, 120_000L),
+            automaticQuality = prefs.getBoolean("automatic_quality", true),
+            adaptiveNetwork = prefs.getBoolean("adaptive_network", true),
+            automaticReconnect = prefs.getBoolean("automatic_reconnect", true)
         )
     }
 
@@ -83,6 +93,11 @@ object SettingsRepository {
             .putBoolean("hardware", settings.hardwareAcceleration)
             .putBoolean("keep_screen_on", settings.keepScreenOn)
             .putString("video_enhancement_mode", settings.videoEnhancementMode.name)
+            .putBoolean("live_delay_enabled", settings.liveDelayEnabled)
+            .putLong("live_target_offset_ms", settings.liveTargetOffsetMs)
+            .putBoolean("automatic_quality", settings.automaticQuality)
+            .putBoolean("adaptive_network", settings.adaptiveNetwork)
+            .putBoolean("automatic_reconnect", settings.automaticReconnect)
             .apply()
     }
 }
