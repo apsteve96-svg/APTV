@@ -54,6 +54,7 @@ private enum class TvPage { HOME, LIVE, LIBRARY, EPG, WEB, PLAYER, DOWNLOADS, SE
 private fun AptvTvApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     var page by remember { mutableStateOf(TvPage.HOME) }
+    var settingsReturnPage by remember { mutableStateOf(TvPage.HOME) }
     var mediaUrl by remember { mutableStateOf("") }
     var downloadUrl by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("Prêt") }
@@ -69,7 +70,7 @@ private fun AptvTvApp() {
 
     BackHandler(enabled = page != TvPage.HOME) {
         if (page == TvPage.PLAYER) player?.pause()
-        page = TvPage.HOME
+        page = if (page == TvPage.SETTINGS) settingsReturnPage else TvPage.HOME
     }
 
     MaterialTheme(colorScheme = darkColorScheme(
@@ -80,7 +81,7 @@ private fun AptvTvApp() {
             when (page) {
                 TvPage.HOME -> HomeScreen(notice, { page = TvPage.LIVE }, { page = TvPage.WEB },
                     { picker.launch(arrayOf("video/*")) }, { mediaUrl = it; playerUri = Uri.parse(it); page = TvPage.PLAYER },
-                    { page = TvPage.DOWNLOADS }, { page = TvPage.LIBRARY }, { page = TvPage.EPG }, { page = TvPage.SETTINGS })
+                    { page = TvPage.DOWNLOADS }, { page = TvPage.LIBRARY }, { page = TvPage.EPG }, { settingsReturnPage = TvPage.HOME; page = TvPage.SETTINGS })
                 TvPage.LIVE -> UrlScreen("TV EN DIRECT", "Adresse d'un flux vidéo (HLS, MP4, etc.)",
                     mediaUrl, { mediaUrl = it }, "LIRE") {
                     if (mediaUrl.isNotBlank()) { playerUri = Uri.parse(mediaUrl.trim()); page = TvPage.PLAYER }
@@ -91,9 +92,9 @@ private fun AptvTvApp() {
                 TvPage.WEB -> WebScreen { uri -> playerUri = uri; page = TvPage.PLAYER }
                 TvPage.PLAYER -> {
                     val uri = playerUri
-                    if (uri != null) VideoScreen(uri, onPlayer = { player = it }, onSettings = { page = TvPage.SETTINGS }) else CenterMessage("Aucune vidéo sélectionnée")
+                    if (uri != null) VideoScreen(uri, onPlayer = { player = it }, onSettings = { settingsReturnPage = TvPage.PLAYER; page = TvPage.SETTINGS }) else CenterMessage("Aucune vidéo sélectionnée")
                 }
-                TvPage.SETTINGS -> TvPlayerSettingsScreen(onBack = { page = TvPage.HOME })
+                TvPage.SETTINGS -> TvPlayerSettingsScreen(onBack = { page = settingsReturnPage })
                 TvPage.DOWNLOADS -> DownloadsScreen(
                     context = context,
                     value = downloadUrl,
