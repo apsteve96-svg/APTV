@@ -1,50 +1,53 @@
-# APTV Ultimate — Project status
+# APTV Ultimate — État du projet
 
-- Application ID: `com.aptv.app`
-- Version: `2.1.0` (versionCode 3)
-- Main branch: `main`
-- Minimum Android: API 23
-- Target Android: API 36
-- Compile SDK: 37
+- Application ID : `com.aptv.app`
+- Version du code : `2.4.0` (versionCode 6)
+- Branche principale : `main`
+- Android minimum : API 24
+- Android cible : API 36
+- Compile SDK : 37
 
-## Implemented foundation
+## Fonctionnalités présentes dans le dépôt
 
-- Kotlin / Jetpack Compose application.
-- Embedded WebView browser with address/search, back/forward, reload and local home.
-- Detection of exposed HLS, DASH, MP4, WebM, M4V and MOV media URLs.
-- Media3 / ExoPlayer playback for supported streams.
-- Local browsing history and favorites.
-- Playback profiles, buffering configuration and diagnostics export.
-- Playback service and Picture-in-Picture support.
-- GitHub Actions workflow for Android APK builds.
+- Application Kotlin avec Jetpack Compose et Material 3.
+- Navigateur WebView intégré : navigation, historique, favoris et fenêtres secondaires.
+- Détection des URL vidéo exposées par les pages : HLS, DASH, MP4, WebM, M4V et MOV.
+- Lecture locale via AndroidX Media3 / ExoPlayer.
+- Service MediaSession pour la lecture en arrière-plan et les commandes système.
+- Profils de tampon : automatique, stable, démarrage rapide, faible latence et économie.
+- Reprise de lecture locale et Picture-in-Picture.
+- Sélection des pistes audio, sous-titres et qualités disponibles dans les flux.
+- Filtres GPU Media3 sur les appareils compatibles ; aucun upscaler IA neuronal n'est livré.
+- Google Cast / Chromecast via Media3 CastPlayer.
+- Découverte DLNA / UPnP et transfert d'URL média vers un appareil compatible.
+- TV Direct : import M3U/M3U8, catalogues publics IPTV-ORG par pays/région, recherche, catégories et lecture Media3.
+- Import des bouquets d'un récepteur Enigma2/OpenWebif sur le même réseau local.
+- Compilation APK automatisée par GitHub Actions.
 
-## Security work in 2.1.0
+## Limites à connaître
 
-- Cleartext HTTP traffic disabled at application level.
-- Mixed HTTP content blocked inside HTTPS pages.
-- WebView Safe Browsing enabled on Android 8.0+.
-- History/favorites now accept only explicit HTTP or HTTPS URLs.
+- La détection WebView ne peut extraire que les médias exposés par la page ; DRM, authentification, jetons expirés et protections des fournisseurs ne sont pas contournés.
+- Cast et DLNA dépendent du réseau, du format et de la capacité du téléviseur à accéder directement à l'URL du flux.
+- Le mode TV Direct lit des flux Internet. Le téléphone seul ne possède pas de tuner DVB-S/S2 et ne reçoit pas directement les satellites.
+- L'import Enigma2 nécessite un véritable récepteur compatible, accessible sur le réseau local.
+- Les listes IPTV publiques peuvent contenir des chaînes hors ligne, géobloquées, déplacées ou non autorisées dans certains territoires ; leur référencement ne garantit aucun droit de diffusion.
+- La compatibilité Android TV est prévue dans l'interface et le manifeste, mais nécessite des essais avec télécommande et matériel réel.
+- La réussite de compilation ne remplace pas les essais de lecture sur appareil physique.
 
-## Roadmap — not yet implemented or not yet verified
+## Contrôles automatisés et validation
 
-- More robust stream detection across dynamic websites.
-- Automated validation of candidate stream URLs and clearer failure reasons.
-- Playback recovery and adaptive buffering based on measured network conditions.
-- Full Android TV remote-navigation and large-screen testing.
-- Picture-in-Picture lifecycle and device compatibility tests.
-- Google Cast integration.
-- Automated UI, unit and instrumentation tests.
-- Accessibility, localization and release signing/release publication workflow.
+- Le workflow GitHub Actions compile `:app:assembleDebug` et publie l'APK comme artefact.
+- Vérifier à chaque version : installation, lancement, navigation, lecture HLS/DASH/MP4, changement de piste, reprise, PiP, Cast, DLNA et import M3U.
+- Tester les listes volumineuses, URL invalides, serveurs indisponibles et flux géobloqués.
+- Vérifier l'upgrade sur une installation précédente lorsque la même clé de signature est disponible.
+- Publier une release versionnée après validation sur téléphone et Android TV.
 
-## Known limitations
+## Améliorations recommandées
 
-Media detection depends on how websites expose their media. Some sites use encrypted manifests, DRM, authentication, expiring URLs, custom players or access restrictions. APTV does not bypass DRM, authentication or provider restrictions. An exposed URL is not necessarily a playable stream.
-
-## Release checklist
-
-- [ ] Verify the GitHub Actions build succeeds on the current commit.
-- [ ] Test navigation and playback on a physical Android phone.
-- [ ] Test HLS and DASH streams that the user is authorized to play.
-- [ ] Test pause/resume, screen rotation, background playback and PiP.
-- [ ] Confirm the existing signing key is used for upgrade-compatible APKs.
-- [ ] Publish a tagged release and attach the tested APK.
+1. Ajouter des tests unitaires du parseur M3U et des tests d'intégration du lecteur.
+2. Ajouter une base locale Room pour les chaînes favorites, playlists et historique TV.
+3. Ajouter un contrôle de disponibilité des chaînes avec cache et sans bloquer l'interface.
+4. Ajouter un guide électronique des programmes (EPG XMLTV) lorsque les sources le fournissent.
+5. Ajouter une interface Android TV complète, navigable à la télécommande.
+6. Ajouter une page de diagnostic réseau : débit, latence, erreurs HTTP et état du lecteur.
+7. Ajouter une gestion explicite des permissions et de la confidentialité pour l'historique et les données locales.
