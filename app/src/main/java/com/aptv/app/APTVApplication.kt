@@ -9,6 +9,7 @@ import com.yinnho.upnpcast.DLNACast
 class APTVApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        DiagnosticsExport.initialize(this)
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             runCatching { DiagnosticsExport.recordFatal(this, thread, throwable) }
