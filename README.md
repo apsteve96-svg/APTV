@@ -2,7 +2,7 @@
 
 **APTV Ultimate** est une application Android personnelle qui réunit un navigateur Web et un lecteur vidéo basé sur AndroidX Media3 / ExoPlayer.
 
-> Version de travail : **2.5.0** — application en développement.
+> Version de travail : **2.6.0** — application en développement.
 
 ## Fonctionnalités présentes
 
@@ -21,6 +21,7 @@
 - Rubrique TV Direct : import de playlists M3U/M3U8, listes publiques IPTV-ORG par pays/région, recherche, filtrage par catégories et lecture via Media3.
 - Import des bouquets d’un récepteur Enigma2/OpenWebif accessible sur le réseau local.
 - Guide TV électronique EPG XMLTV : chargement XML/XML.GZ, émissions en cours et suivantes, descriptions, progression et association par `tvg-id` ou nom.
+- Bibliothèque TV personnelle : playlists M3U enregistrées, chaînes favorites et historique des 50 dernières lectures, conservés localement sur l’appareil.
 
 ## Sécurité et limites
 
