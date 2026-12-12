@@ -84,17 +84,17 @@ fun AptvTopBar(
                     listOf(AptvColors.BackgroundAlt, AptvColors.Background)
                 )
             )
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(horizontal = if (tvMode) 30.dp else 18.dp, vertical = if (tvMode) 16.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        AptvLogo(logoSize = 34.dp)
+        AptvLogo(logoSize = if (tvMode) 46.dp else 34.dp)
         Spacer(Modifier.width(10.dp))
         Text(
             text = buildAnnotatedString {
                 withStyle(SpanStyle(color = AptvColors.TextMain)) { append("AP") }
                 withStyle(SpanStyle(color = AptvColors.Blue)) { append("TV") }
             },
-            fontSize = 22.sp,
+            fontSize = if (tvMode) 29.sp else 22.sp,
             fontWeight = FontWeight.Black
         )
         Spacer(Modifier.width(18.dp))
