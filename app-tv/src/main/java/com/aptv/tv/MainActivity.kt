@@ -39,6 +39,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.TrackSelectionDialogBuilder
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -232,8 +233,23 @@ private fun VideoScreen(uri: Uri, onPlayer: (ExoPlayer) -> Unit, onSettings: () 
     }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = onSettings) { Text("PARAMÈTRES DU LECTEUR") }
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = {
+                TrackSelectionDialogBuilder(context, "Piste audio", exo, C.TRACK_TYPE_AUDIO)
+                    .setAllowAdaptiveSelections(false)
+                    .setShowDisableOption(false)
+                    .build()
+                    .show()
+            }) { Text("AUDIO") }
+            TextButton(onClick = {
+                TrackSelectionDialogBuilder(context, "Sous-titres", exo, C.TRACK_TYPE_TEXT)
+                    .setAllowAdaptiveSelections(false)
+                    .setShowDisableOption(true)
+                    .build()
+                    .show()
+            }) { Text("SOUS-TITRES") }
+            TextButton(onClick = onSettings) { Text("PARAMÈTRES") }
         }
         AndroidView(
             factory = { ctx ->
