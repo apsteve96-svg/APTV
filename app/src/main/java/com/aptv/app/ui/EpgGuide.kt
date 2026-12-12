@@ -187,8 +187,8 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>) {
                     }
                 }
                 if (visible.isEmpty()) Text("Aucun programme correspondant aux chaînes actuellement chargées. Vérifiez les identifiants tvg-id de la playlist et du guide.", color = Color(0xFFFFCC80), fontSize = 12.sp)
-                LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(visible) { (channel, program) ->
+                Column(modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    visible.take(100).forEach { (channel, program) ->
                         val isLive = program.start <= now && program.stop > now
                         Column(Modifier.fillMaxWidth().background(Color(0xFF1B2A47), RoundedCornerShape(9.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Row {
