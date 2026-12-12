@@ -17,7 +17,7 @@ import androidx.media3.common.Player
 class PlaybackService : MediaSessionService() {
 
     private lateinit var exoPlayer: ExoPlayer
-    private lateinit var castPlayer: CastPlayer
+    private var castPlayer: CastPlayer? = null
     private var mediaSession: MediaSession? = null
 
     override fun onCreate() {
@@ -62,7 +62,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onTaskRemoved(rootIntent: android.content.Intent?) {
-        if (!exoPlayer.isPlaying && (!::castPlayer.isInitialized || !castPlayer.isPlaying)) {
+        if (!exoPlayer.isPlaying && castPlayer?.isPlaying != true) {
             stopSelf()
         }
     }
@@ -71,6 +71,8 @@ class PlaybackService : MediaSessionService() {
         mediaSession?.release()
         mediaSession = null
 
+        castPlayer?.release()
+        castPlayer = null
         if (::exoPlayer.isInitialized) {
             exoPlayer.release()
         }
