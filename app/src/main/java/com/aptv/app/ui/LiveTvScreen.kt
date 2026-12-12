@@ -125,7 +125,7 @@ private suspend fun downloadPlaylist(address: String): List<LiveChannel> =
                 }
                 output.toByteArray()
             }
-            val body = bytes.toString(Charsets.UTF_8.name()).removePrefix("\uFEFF")
+            val body = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
             val trimmedBody = body.trimStart()
             if (trimmedBody.startsWith("<!doctype html", true) || trimmedBody.startsWith("<html", true)) {
                 error("Le serveur a renvoyé une page Web au lieu d'une playlist M3U.")
