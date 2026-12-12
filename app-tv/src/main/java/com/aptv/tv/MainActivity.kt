@@ -279,6 +279,7 @@ private fun VideoScreen(uri: Uri, onPlayer: (ExoPlayer) -> Unit, onSettings: () 
                         DiagnosticLine("Tampon", bufferLabel)
                         DiagnosticLine("Chargement", if (exo.isLoading) "Oui" else "Non")
                         DiagnosticLine("Position", (exo.currentPosition / 1000).toString() + " s")
+                        DiagnosticLine("Actualisation", diagnosticTick.toString() + " s")
                         Text("Le débit indiqué est celui déclaré par la piste, pas une mesure du débit Internet.", color = Color.LightGray, fontSize = 12.sp)
                         TextButton(onClick = { showDiagnostics = false }, modifier = Modifier.align(Alignment.End)) { Text("FERMER") }
                     }
