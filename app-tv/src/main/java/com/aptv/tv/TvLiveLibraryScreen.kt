@@ -27,7 +27,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 private data class TvCountry(val label: String, val code: String, val region: Boolean = false)
-private data class TvChannel(val name: String, val url: String, val group: String, val tvgId: String = "")
+internal data class TvChannel(val name: String, val url: String, val group: String, val tvgId: String = "")
 
 private val tvCountries = listOf(
     TvCountry("Bénin", "bj"), TvCountry("Burkina Faso", "bf"), TvCountry("Cameroun", "cm"),
@@ -42,7 +42,7 @@ private val tvCountries = listOf(
     TvCountry("Japon", "jp"), TvCountry("Monde", "ww"), TvCountry("Afrique", "afr", true)
 )
 
-private object TvChannelStore {
+internal object TvChannelStore {
     private const val PREFS = "aptv_tv_channels"
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -152,6 +152,7 @@ fun TvLiveLibraryScreen(onPlay: (Uri) -> Unit) {
             runCatching { fetchTvPlaylist(url) }
                 .onSuccess { result ->
                     channels = result
+                    TvChannelStore.write(context, "all_channels", result)
                     selectedCountry = tvCountries.firstOrNull { it.label == label }?.code ?: label
                     status = "${result.size} chaînes chargées pour $label."
                 }
