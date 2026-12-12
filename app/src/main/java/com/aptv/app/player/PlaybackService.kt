@@ -16,6 +16,7 @@ import androidx.media3.session.MediaSessionService
 import com.aptv.app.settings.PlaybackProfile
 import com.aptv.app.settings.SettingsRepository
 
+@kotlin.OptIn(androidx.media3.common.util.UnstableApi::class)
 class PlaybackService : MediaSessionService() {
 
     private var exoPlayer: ExoPlayer? = null
