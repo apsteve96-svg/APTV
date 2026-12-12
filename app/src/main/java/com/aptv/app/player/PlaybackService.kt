@@ -9,7 +9,6 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.cast.CastPlayer
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -21,7 +20,6 @@ class PlaybackService : MediaSessionService() {
 
     private var exoPlayer: ExoPlayer? = null
     private var mediaSession: MediaSession? = null
-    private var castPlayer: CastPlayer? = null
     private var currentProfile: PlaybackProfile? = null
 
     private val prefsListener =
@@ -93,9 +91,7 @@ class PlaybackService : MediaSessionService() {
         val player = buildPlayer(profile)
         exoPlayer = player
         currentProfile = profile
-        val routedPlayer = CastPlayer.Builder(this).setLocalPlayer(player).build()
-        castPlayer = routedPlayer
-        mediaSession = MediaSession.Builder(this, routedPlayer).build()
+        mediaSession = MediaSession.Builder(this, player).build()
 
         getSharedPreferences("aptv_settings", MODE_PRIVATE)
             .registerOnSharedPreferenceChangeListener(prefsListener)
@@ -117,9 +113,7 @@ class PlaybackService : MediaSessionService() {
             newPlayer.playWhenReady = wasPlaying
         }
 
-        val newRoutedPlayer = CastPlayer.Builder(this).setLocalPlayer(newPlayer).build()
-        mediaSession?.player = newRoutedPlayer
-        castPlayer = newRoutedPlayer
+        mediaSession?.player = newPlayer
         exoPlayer = newPlayer
         currentProfile = newProfile
         old.release()
@@ -143,7 +137,6 @@ class PlaybackService : MediaSessionService() {
 
         mediaSession?.release()
         mediaSession = null
-        castPlayer = null
 
         exoPlayer?.let { player ->
             VideoEnhancementEngine.detach(player)
