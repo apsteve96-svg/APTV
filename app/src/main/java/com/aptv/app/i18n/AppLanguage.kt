@@ -63,7 +63,19 @@ fun tr(language: AppLanguage, key: String): String {
         "buffer_network" to listOf("Buffer & Réseau", "Buffer & Network", "Buffer e Rede", "Buffer y red", "التخزين المؤقت والشبكة"),
         "app" to listOf("Application", "App", "Aplicação", "Aplicación", "التطبيق"),
         "browser_settings" to listOf("Navigateur", "Browser", "Navegador", "Navegador", "المتصفح"),
-        "app_settings_title" to listOf("Paramètres", "Settings", "Definições", "Ajustes", "الإعدادات")
+        "app_settings_title" to listOf("Paramètres", "Settings", "Definições", "Ajustes", "الإعدادات"),
+        "live_tv_title" to listOf("TÉLÉVISION EN DIRECT", "LIVE TELEVISION", "TELEVISÃO AO VIVO", "TELEVISIÓN EN DIRECTO", "التلفزيون المباشر"),
+        "internet_tv" to listOf("Télévision par Internet", "Internet television", "Televisão pela Internet", "Televisión por Internet", "التلفزيون عبر الإنترنت"),
+        "public_channels" to listOf("1 · Chaînes publiques par pays", "1 · Public channels by country", "1 · Canais públicos por país", "1 · Canales públicos por país", "١ · القنوات العامة حسب البلد"),
+        "load_channels" to listOf("Charger les chaînes", "Load channels", "Carregar canais", "Cargar canales", "تحميل القنوات"),
+        "my_tv_library" to listOf("MA BIBLIOTHÈQUE TV", "MY TV LIBRARY", "A MINHA BIBLIOTECA TV", "MI BIBLIOTECA TV", "مكتبتي التلفزيونية"),
+        "all" to listOf("Toutes", "All", "Todas", "Todas", "الكل"),
+        "history" to listOf("Historique", "History", "Histórico", "Historial", "السجل"),
+        "search_channel" to listOf("Rechercher une chaîne", "Search channels", "Pesquisar canais", "Buscar canales", "ابحث عن قناة"),
+        "no_channels" to listOf("Aucune chaîne disponible.", "No channels available.", "Nenhum canal disponível.", "No hay canales disponibles.", "لا توجد قنوات متاحة."),
+        "remove" to listOf("Retirer", "Remove", "Remover", "Quitar", "إزالة"),
+        "save" to listOf("Enregistrer", "Save", "Guardar", "Guardar", "حفظ"),
+        "settings_language" to listOf("Langue", "Language", "Idioma", "Idioma", "اللغة")
     )
     val index = AppLanguage.values().indexOf(language).coerceAtLeast(0)
     return translations[key]?.get(index) ?: key
