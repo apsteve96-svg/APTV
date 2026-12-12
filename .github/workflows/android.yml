@@ -61,3 +61,5 @@ jobs:
         with:
           name: APTV-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+
+# Rebuild trigger: relance propre de l'APK sur le commit courant.
