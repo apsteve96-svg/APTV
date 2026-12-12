@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.aptv.app.data.AppRepository
 import com.aptv.app.player.BufferProfiles
 import com.aptv.app.player.VideoEnhancementEngine
+import com.aptv.app.player.GitHubDiagnosticsReporter
 import com.aptv.app.settings.APTVSettings
 import com.aptv.app.settings.PlaybackProfile
 import com.aptv.app.settings.SettingsRepository
@@ -168,7 +170,7 @@ private fun SettingsContent(
     modifier: Modifier
 ) {
     val context = LocalContext.current
-    var historyCleared by remember { mutableStateOf(false) }
+    var historyCleared by remember { mutableStateOf(false) }\n    var githubToken by remember { mutableStateOf("") }\n    var githubReportStatus by remember { mutableStateOf("") }
 
     Column(
         modifier = modifier
@@ -304,6 +306,37 @@ private fun SettingsContent(
                 InfoLine("APTV — Ultimate Personal Edition", version)
                 InfoLine("Appareil", Build.MANUFACTURER + " " + Build.MODEL)
                 InfoLine("Android", Build.VERSION.RELEASE)
+                Text("DIAGNOSTICS AUTOMATIQUES GITHUB", color = AptvColors.Turquoise, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Pour transmettre automatiquement les erreurs à GitHub, colle une fois un jeton finement limité au dépôt APTV, avec la permission Issues : Read and write. Le jeton est chiffré dans le stockage sécurisé Android et n'est jamais ajouté au code source.",
+                    color = AptvColors.TextMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp
+                )
+                OutlinedTextField(
+                    value = githubToken,
+                    onValueChange = { githubToken = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Jeton GitHub (fine-grained)") },
+                    placeholder = { Text("github_pat_…") },
+                    singleLine = true
+                )
+                Button(
+                    onClick = {
+                        githubReportStatus = if (GitHubDiagnosticsReporter.saveToken(context, githubToken.trim())) {
+                            githubToken = ""
+                            "Jeton enregistré de manière chiffrée. Les rapports en attente sont envoyés automatiquement."
+                        } else {
+                            "Enregistrement impossible. Vérifie le jeton et réessaie."
+                        }
+                    },
+                    enabled = githubToken.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AptvColors.Blue,
+                        contentColor = AptvColors.TextMain
+                    )
+                ) { Text("Enregistrer et activer l'envoi automatique") }
+                if (githubReportStatus.isNotBlank()) Note(githubReportStatus)
             }
         }
     }
