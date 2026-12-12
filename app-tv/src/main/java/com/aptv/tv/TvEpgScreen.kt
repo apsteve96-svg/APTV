@@ -213,6 +213,7 @@ fun TvEpgScreen(onPlay: (Uri) -> Unit) {
             now = System.currentTimeMillis()
         }
     }
+    val programmesByChannel = remember(programmes) { programmes.groupBy { it.channelId } }
     val visibleChannels = channels.filter { channel ->
         channel.name.contains(search, true) || channel.group.contains(search, true)
     }.take(250)
@@ -225,7 +226,8 @@ fun TvEpgScreen(onPlay: (Uri) -> Unit) {
                 if (names.any { normalizeEpgName(it) == target }) add(id)
             }
         }
-        return programmes.asSequence().filter { it.channelId in ids && it.stop > now }
+        return ids.flatMap { programmesByChannel[it].orEmpty() }.asSequence()
+            .filter { it.stop > now }.distinctBy { it.channelId + "|" + it.start + "|" + it.title }
             .sortedBy { it.start }.take(30).toList()
     }
 
