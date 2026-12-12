@@ -111,7 +111,7 @@ fun AptvHome(
             .fillMaxSize()
             .background(AptvColors.Background)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 22.dp, vertical = 16.dp),
+            .padding(horizontal = if (tvMode) 44.dp else 22.dp, vertical = if (tvMode) 28.dp else 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -128,7 +128,7 @@ fun AptvHome(
                             append(" !")
                         }
                     },
-                    fontSize = 26.sp,
+                    fontSize = if (tvMode) 34.sp else 26.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Spacer(Modifier.height(4.dp))
@@ -138,7 +138,7 @@ fun AptvHome(
                     fontSize = 14.sp
                 )
             }
-            AptvLogo(logoSize = 84.dp)
+            AptvLogo(logoSize = if (tvMode) 104.dp else 84.dp)
         }
 
         if (tvMode) {
@@ -222,7 +222,7 @@ fun AptvHome(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             FREE_STREAMING_SITES.forEach { site ->
-                SiteCard(site) { onOpenUrl(site.url) }
+                SiteCard(site, tvMode) { onOpenUrl(site.url) }
             }
         }
 
@@ -232,7 +232,7 @@ fun AptvHome(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             sites.forEach { site ->
-                SiteCard(site) { onOpenUrl(site.url) }
+                SiteCard(site, tvMode) { onOpenUrl(site.url) }
             }
         }
 
@@ -247,7 +247,8 @@ fun AptvHome(
                 history.forEach { entry ->
                     EntryCard(
                         title = entry.title.ifBlank { hostOf(entry.url) },
-                        subtitle = hostOf(entry.url)
+                        subtitle = hostOf(entry.url),
+                        tvMode = tvMode
                     ) { onOpenUrl(entry.url) }
                 }
             }
@@ -326,8 +327,8 @@ private fun FocusCard(
 }
 
 @Composable
-private fun SiteCard(site: SiteShortcut, onClick: () -> Unit) {
-    FocusCard(onClick = onClick, modifier = Modifier.width(104.dp)) {
+private fun SiteCard(site: SiteShortcut, tvMode: Boolean, onClick: () -> Unit) {
+    FocusCard(onClick = onClick, modifier = Modifier.width(if (tvMode) 156.dp else 104.dp)) {
         Column(
             modifier = Modifier
                 .padding(12.dp)
@@ -337,7 +338,7 @@ private fun SiteCard(site: SiteShortcut, onClick: () -> Unit) {
         ) {
             Box(
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(if (tvMode) 72.dp else 56.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(site.color),
                 contentAlignment = Alignment.Center
@@ -345,14 +346,14 @@ private fun SiteCard(site: SiteShortcut, onClick: () -> Unit) {
                 Text(
                     text = site.name.take(1).uppercase(),
                     color = Color.White,
-                    fontSize = 26.sp,
+                    fontSize = if (tvMode) 34.sp else 26.sp,
                     fontWeight = FontWeight.Black
                 )
             }
             Text(
                 text = site.name,
                 color = AptvColors.TextMain,
-                fontSize = 12.sp,
+                fontSize = if (tvMode) 15.sp else 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -361,8 +362,8 @@ private fun SiteCard(site: SiteShortcut, onClick: () -> Unit) {
 }
 
 @Composable
-private fun EntryCard(title: String, subtitle: String, onClick: () -> Unit) {
-    FocusCard(onClick = onClick, modifier = Modifier.width(190.dp)) {
+private fun EntryCard(title: String, subtitle: String, tvMode: Boolean, onClick: () -> Unit) {
+    FocusCard(onClick = onClick, modifier = Modifier.width(if (tvMode) 260.dp else 190.dp)) {
         Column(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -370,7 +371,7 @@ private fun EntryCard(title: String, subtitle: String, onClick: () -> Unit) {
             Text(
                 text = title,
                 color = AptvColors.TextMain,
-                fontSize = 14.sp,
+                fontSize = if (tvMode) 18.sp else 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -378,7 +379,7 @@ private fun EntryCard(title: String, subtitle: String, onClick: () -> Unit) {
             Text(
                 text = subtitle,
                 color = AptvColors.TextMuted,
-                fontSize = 11.sp,
+                fontSize = if (tvMode) 14.sp else 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
