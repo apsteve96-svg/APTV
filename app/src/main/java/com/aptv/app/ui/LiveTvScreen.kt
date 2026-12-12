@@ -406,9 +406,13 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
             Text(tr(language, "my_tv_library"), color = Color(0xFF19D4C5), fontWeight = FontWeight.Bold)
             Text("Favoris et historique sont conservés sur cet appareil, même après fermeture de l’application.", color = Color(0xFF9AA8BB), fontSize = 11.sp)
             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(tr(language, "all"), "Favoris", tr(language, "history")).forEach { tab ->
+                listOf(
+                    "Toutes" to tr(language, "all"),
+                    "Favoris" to tr(language, "favorites"),
+                    "Historique" to tr(language, "history")
+                ).forEach { (tab, label) ->
                     TextButton(onClick = { libraryTab = tab; selectedGroup = "Toutes" }) {
-                        Text(if (libraryTab == tab) "• $tab" else tab, color = if (libraryTab == tab) Color(0xFF19D4C5) else Color.White)
+                        Text(if (libraryTab == tab) "• $label" else label, color = if (libraryTab == tab) Color(0xFF19D4C5) else Color.White)
                     }
                 }
             }
