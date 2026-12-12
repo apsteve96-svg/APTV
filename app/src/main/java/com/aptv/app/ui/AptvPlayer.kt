@@ -1,3 +1,5 @@
+@file:OptIn(androidx.media3.common.util.UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
+
 package com.aptv.app.ui
 
 import android.view.View
@@ -20,6 +22,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,6 +54,7 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.cast.MediaRouteButtonViewProvider
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -57,6 +62,9 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.session.MediaController
 import androidx.media3.ui.PlayerView
+import com.yinnho.upnpcast.DLNACast
+import com.yinnho.upnpcast.CastOptions
+import kotlinx.coroutines.launch
 import com.aptv.app.player.VideoEnhancementEngine
 import com.aptv.app.settings.SettingsRepository
 import com.aptv.app.settings.VideoEnhancementMode
@@ -173,10 +181,34 @@ fun AptvVideoSurface(
     var showAudio by remember { mutableStateOf(false) }
     var showSubtitles by remember { mutableStateOf(false) }
     var showEnhancement by remember { mutableStateOf(false) }
+    var showDlnaPicker by remember { mutableStateOf(false) }
+    var dlnaDevices by remember { mutableStateOf<List<DLNACast.Device>>(emptyList()) }
+    var dlnaScanning by remember { mutableStateOf(false) }
+    var dlnaConnected by remember { mutableStateOf(false) }
+    var dlnaMessage by remember { mutableStateOf<String?>(null) }
+    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
     val context = LocalContext.current
     val qualityPrefs = remember(context) { context.getSharedPreferences("aptv_playback", Context.MODE_PRIVATE) }
     var enhancementMode by remember { mutableStateOf(SettingsRepository.load(context).videoEnhancementMode) }
     val deviceProfile = remember(context) { VideoEnhancementEngine.detectDevice(context) }
+
+    fun discoverDlnaDevices() {
+        showDlnaPicker = true
+        dlnaScanning = true
+        dlnaMessage = null
+        coroutineScope.launch {
+            try {
+                dlnaDevices = DLNACast.search(timeout = 6000L)
+                if (dlnaDevices.isEmpty()) {
+                    dlnaMessage = "Aucun appareil DLNA détecté. Vérifiez que le téléphone et le téléviseur sont sur le même Wi-Fi."
+                }
+            } catch (error: Exception) {
+                dlnaMessage = "Recherche impossible : ${error.message ?: "erreur réseau"}"
+            } finally {
+                dlnaScanning = false
+            }
+        }
+    }
 
     DisposableEffect(controller) {
         if (controller == null) {
@@ -235,6 +267,7 @@ fun AptvVideoSurface(
                             player = controller
                             useController = true
                             this.keepScreenOn = keepScreenOn
+                            setMediaRouteButtonViewProvider(MediaRouteButtonViewProvider())
                         }
                     },
                     update = {
@@ -262,12 +295,96 @@ fun AptvVideoSurface(
             OutlinedButton(onClick = { showSubtitles = true }, enabled = subtitleOptions.isNotEmpty()) { Text("Sous-titres") }
             OutlinedButton(onClick = { showEnhancement = true }) { Text("Image : " + if (enhancementMode == VideoEnhancementMode.ENHANCED) "GPU" else "Standard") }
             OutlinedButton(
+                onClick = { discoverDlnaDevices() },
+                enabled = controller?.currentMediaItem?.localConfiguration?.uri != null
+            ) { Text("DLNA / Smart TV") }
+            OutlinedButton(
                 onClick = { fullscreen = true },
                 enabled = controller != null
             ) {
                 Text("Plein écran")
             }
         }
+    }
+
+    if (showDlnaPicker) {
+        AlertDialog(
+            onDismissRequest = { if (!dlnaScanning) showDlnaPicker = false },
+            title = { Text("Téléviseurs et appareils DLNA") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (dlnaScanning) Text("Recherche des appareils sur le réseau local…")
+                    dlnaMessage?.let { Text(it) }
+                    if (dlnaConnected) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TextButton(onClick = {
+                                coroutineScope.launch {
+                                    dlnaMessage = if (DLNACast.pause()) "Lecture mise en pause sur le téléviseur." else "Pause non prise en charge."
+                                }
+                            }) { Text("Pause") }
+                            TextButton(onClick = {
+                                coroutineScope.launch {
+                                    dlnaMessage = if (DLNACast.play()) "Lecture reprise sur le téléviseur." else "Reprise impossible."
+                                }
+                            }) { Text("Lire") }
+                            TextButton(onClick = {
+                                coroutineScope.launch {
+                                    val stopped = DLNACast.stop()
+                                    dlnaConnected = false
+                                    dlnaMessage = if (stopped) "Diffusion arrêtée." else "Arrêt non confirmé par le téléviseur."
+                                }
+                            }) { Text("Arrêter") }
+                        }
+                    }
+                    dlnaDevices.forEach { device ->
+                        TextButton(
+                            onClick = {
+                                val mediaItem = controller?.currentMediaItem
+                                val mediaUrl = mediaItem?.localConfiguration?.uri?.toString()
+                                if (mediaItem == null || mediaUrl.isNullOrBlank()) {
+                                    dlnaMessage = "Aucun flux direct disponible pour la diffusion."
+                                } else {
+                                    coroutineScope.launch {
+                                        dlnaMessage = "Connexion à ${device.name}…"
+                                        try {
+                                            val mime = mediaItem.localConfiguration?.mimeType
+                                            val sent = DLNACast.castToDevice(
+                                                device = device,
+                                                url = mediaUrl,
+                                                title = mediaItem.mediaMetadata.title?.toString() ?: "APTV Ultimate",
+                                                options = CastOptions(mimeType = mime)
+                                            )
+                                            dlnaMessage = if (sent) {
+                                                dlnaConnected = true
+                                                controller?.pause()
+                                                "Lecture envoyée à " + device.name + "."
+                                            } else {
+                                                "Le téléviseur a refusé ce format ou cette adresse."
+                                            }
+                                        } catch (error: Exception) {
+                                            dlnaMessage = "Échec DLNA : ${error.message ?: "erreur inconnue"}"
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = !dlnaScanning
+                        ) {
+                            Text("${device.name}  ·  ${device.address}")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { discoverDlnaDevices() }, enabled = !dlnaScanning) {
+                    Text("Rechercher")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDlnaPicker = false }, enabled = !dlnaScanning) {
+                    Text("Fermer")
+                }
+            }
+        )
     }
 
     if (fullscreen) {
@@ -372,6 +489,7 @@ private fun FullscreenPlayer(
                         player = controller
                         useController = true
                         keepScreenOn = true
+                        setMediaRouteButtonViewProvider(MediaRouteButtonViewProvider())
                         controllerShowTimeoutMs = 4000
                         isFocusable = true
                         isFocusableInTouchMode = true
