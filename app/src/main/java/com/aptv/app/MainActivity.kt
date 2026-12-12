@@ -424,14 +424,6 @@ private fun MiniPlayerOverlay(
                         Text("−", color = AppText, fontSize = 16.sp)
                     }
                     TextButton(onClick = onExpand) { Text("Agrandir", color = AppText, fontSize = 12.sp) }
-                    AndroidView(
-                        modifier = Modifier.size(42.dp),
-                        factory = { viewContext ->
-                            MediaRouteButton(viewContext).also { button ->
-                                MediaRouteButtonFactory.setUpMediaRouteButton(viewContext, button)
-                            }
-                        }
-                    )
                     TextButton(onClick = onTogglePlayback) { Text(if (isPlaying) "Pause" else "Lire", color = AppAccent, fontSize = 12.sp) }
                     TextButton(onClick = { width = (width + 24.dp).coerceAtMost(320.dp) }) {
                         Text("+", color = AppText, fontSize = 16.sp)
@@ -560,7 +552,7 @@ private fun PlayerScreen(
         val url = initialVideo?.url
         if (controller != null && !url.isNullOrBlank()) {
             address = url
-            loadStream(url, settings.autoplay, initialVideo.format)
+            loadStream(url, settings.autoplay)
             onVideoConsumed()
         }
     }
