@@ -218,17 +218,21 @@ fun BrowserScreen(
                     Text(if (activePopupId == null) "● Principal" else "Principal", color = BrowserAccent, fontSize = 11.sp)
                 }
                 popupWindows.forEach { popup ->
-                    TextButton(onClick = { engine.selectWindow(popup.id) }) {
-                        Text(
-                            (if (activePopupId == popup.id) "● " else "") +
-                                popup.title.take(18) + "  ×",
-                            color = if (activePopupId == popup.id) BrowserAccent else BrowserText,
-                            fontSize = 11.sp
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { engine.selectWindow(popup.id) }) {
+                            Text(
+                                (if (activePopupId == popup.id) "● " else "") + popup.title.take(18),
+                                color = if (activePopupId == popup.id) BrowserAccent else BrowserText,
+                                fontSize = 11.sp
+                            )
+                        }
+                        TextButton(onClick = { engine.closePopupWindow(popup.id) }) {
+                            Text("×", color = Color(0xFFFF8A80), fontSize = 15.sp)
+                        }
                     }
                 }
-                TextButton(onClick = { engine.closeActivePopup() }, enabled = activePopupId != null) {
-                    Text("Fermer", color = Color(0xFFFF8A80), fontSize = 11.sp)
+                TextButton(onClick = { engine.closeAllPopups() }) {
+                    Text("Tout fermer", color = Color(0xFFFF8A80), fontSize = 11.sp)
                 }
             }
         }
@@ -268,8 +272,8 @@ fun BrowserScreen(
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                BrowserTool("‹", canBack) {
-                    engine.goBack()
+                BrowserTool("‹", canBack || activePopupId != null) {
+                    engine.handleBack()
                 }
 
                 BrowserTool("›", canForward) {
