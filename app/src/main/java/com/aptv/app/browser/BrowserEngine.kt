@@ -328,7 +328,7 @@ class BrowserEngine(
 
     fun load(url: String) {
         if (url.startsWith("https://") || url.startsWith("http://")) {
-            webView.loadUrl(url)
+            activeWebView().loadUrl(url)
         }
     }
 
@@ -355,15 +355,15 @@ class BrowserEngine(
     }
 
     fun goForward() {
-        if (webView.canGoForward()) webView.goForward()
+        if (activeWebView().canGoForward()) activeWebView().goForward()
     }
 
     fun reload() {
-        webView.reload()
+        activeWebView().reload()
     }
 
     fun loadHome(html: String) {
-        webView.loadDataWithBaseURL("about:blank", html, "text/html", "UTF-8", null)
+        activeWebView().loadDataWithBaseURL("about:blank", html, "text/html", "UTF-8", null)
     }
 
     fun canGoBack(): Boolean = activeWebView().canGoBack()
