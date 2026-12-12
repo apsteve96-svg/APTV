@@ -167,88 +167,119 @@ fun TvLiveLibraryScreen(onPlay: (Uri) -> Unit) {
         else -> channels
     }.filter { it.name.contains(search, true) || it.group.contains(search, true) }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 34.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            Column {
-                Text("BIBLIOTHÈQUE TV", color = Color(0xFF42D6A4), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Chaînes publiques par pays · favoris · historique · playlists personnelles", color = Color.LightGray, fontSize = 14.sp)
-            }
-            if (loading) CircularProgressIndicator()
-        }
-        Text("CHOISIR UN PAYS OU UNE RÉGION", color = Color.White, fontWeight = FontWeight.Bold)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            tvCountries.forEach { country ->
-                FilterChip(
-                    selected = selectedCountry == country.code,
-                    onClick = {
-                        val path = if (country.region) "regions" else "countries"
-                        load("https://iptv-org.github.io/iptv/$path/${country.code}.m3u", country.label)
-                    },
-                    label = { Text(country.label) },
-                    enabled = !loading,
-                    modifier = Modifier.focusable()
-                )
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("CHAÎNES", "FAVORIS", "RÉCENTS").forEach { tab ->
-                FilterChip(selected = activeTab == tab, onClick = { activeTab = tab }, label = { Text(tab) }, modifier = Modifier.focusable())
-            }
-            Spacer(Modifier.weight(1f))
-            Text("${shown.size} résultat(s)", color = Color.LightGray)
-        }
-        OutlinedTextField(search, { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Rechercher une chaîne ou une catégorie") })
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151E2D))) {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text("MES PLAYLISTS PERSONNELLES (M3U / M3U8)", color = Color.White, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(customName, { customName = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Nom") })
-                    OutlinedTextField(customUrl, { customUrl = it }, modifier = Modifier.weight(2f), singleLine = true, label = { Text("URL de playlist") })
-                    Button(enabled = !loading && customUrl.startsWith("http"), onClick = {
-                        val name = customName.ifBlank { "Ma playlist" }
-                        playlists = (listOf(name to customUrl.trim()) + playlists.filterNot { it.second == customUrl.trim() }).take(40)
-                        TvChannelStore.writePlaylists(context, playlists)
-                        status = "Playlist enregistrée dans votre bibliothèque."
-                        customName = ""; customUrl = ""
-                    }) { Text("ENREGISTRER") }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 34.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("BIBLIOTHÈQUE TV", color = Color(0xFF42D6A4), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Chaînes publiques par pays · favoris · historique · playlists personnelles", color = Color.LightGray, fontSize = 14.sp)
                 }
-                if (playlists.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        playlists.forEach { (name, url) ->
-                            AssistChip(onClick = { load(url, name) }, label = { Text(name) }, enabled = !loading)
+                if (loading) CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
+            }
+        }
+        item { Text("CHOISIR UN PAYS OU UNE RÉGION", color = Color.White, fontWeight = FontWeight.Bold) }
+        item {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                tvCountries.forEach { country ->
+                    FilterChip(
+                        selected = selectedCountry == country.code,
+                        onClick = {
+                            val path = if (country.region) "regions" else "countries"
+                            load("https://iptv-org.github.io/iptv/$path/${country.code}.m3u", country.label)
+                        },
+                        label = { Text(country.label) },
+                        enabled = !loading,
+                        modifier = Modifier.focusable()
+                    )
+                }
+            }
+        }
+        item {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("CHAÎNES", "FAVORIS", "RÉCENTS").forEach { tab ->
+                    FilterChip(selected = activeTab == tab, onClick = { activeTab = tab }, label = { Text(tab) }, modifier = Modifier.focusable())
+                }
+                Spacer(Modifier.weight(1f))
+                Text("${shown.size} résultat(s)", color = Color.LightGray)
+            }
+        }
+        item {
+            OutlinedTextField(
+                search, { search = it },
+                modifier = Modifier.fillMaxWidth().focusable(),
+                singleLine = true,
+                label = { Text("Rechercher une chaîne ou une catégorie") }
+            )
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151E2D)), shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("MES PLAYLISTS PERSONNELLES (M3U / M3U8)", color = Color.White, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(customName, { customName = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Nom") })
+                        OutlinedTextField(customUrl, { customUrl = it }, modifier = Modifier.weight(2f), singleLine = true, label = { Text("URL de playlist") })
+                        Button(enabled = !loading && customUrl.startsWith("http"), onClick = {
+                            val name = customName.ifBlank { "Ma playlist" }
+                            playlists = (listOf(name to customUrl.trim()) + playlists.filterNot { it.second == customUrl.trim() }).take(40)
+                            TvChannelStore.writePlaylists(context, playlists)
+                            status = "Playlist enregistrée dans votre bibliothèque."
+                            customName = ""; customUrl = ""
+                        }) { Text("ENREGISTRER") }
+                    }
+                    if (playlists.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            playlists.forEach { (name, url) ->
+                                AssistChip(onClick = { load(url, name) }, label = { Text(name) }, enabled = !loading)
+                            }
                         }
                     }
                 }
             }
         }
-        Text(status, color = Color(0xFF42D6A4), fontSize = 13.sp)
+        item {
+            Text(status, color = Color(0xFF42D6A4), fontSize = 13.sp)
+        }
         if (shown.isEmpty()) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Text(if (channels.isEmpty() && activeTab == "CHAÎNES") "Choisissez un pays ci-dessus pour afficher ses chaînes." else "Aucun résultat dans cette sélection.", color = Color.LightGray, fontSize = 18.sp)
+            item {
+                Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
+                    Text(
+                        if (channels.isEmpty() && activeTab == "CHAÎNES") "Choisissez un pays ci-dessus pour afficher ses chaînes."
+                        else "Aucun résultat dans cette sélection.",
+                        color = Color.LightGray, fontSize = 18.sp
+                    )
+                }
             }
         } else {
-            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                items(shown, key = { it.url }) { channel ->
-                    val isFavorite = favorites.any { it.url == channel.url }
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF151E2D))) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                                Text(channel.group, color = Color.LightGray, fontSize = 11.sp, maxLines = 1)
-                            }
-                            TextButton(onClick = {
-                                favorites = if (isFavorite) favorites.filterNot { it.url == channel.url } else (listOf(channel) + favorites).take(500)
-                                TvChannelStore.write(context, "favorites", favorites)
-                            }) { Text(if (isFavorite) "★" else "☆", color = Color(0xFFFFD166), fontSize = 20.sp) }
-                            Button(onClick = {
-                                recent = (listOf(channel) + recent.filterNot { it.url == channel.url }).take(100)
-                                TvChannelStore.write(context, "recent", recent)
-                                onPlay(Uri.parse(channel.url))
-                            }) { Text("REGARDER") }
+            items(shown, key = { it.url }) { channel ->
+                val isFavorite = favorites.any { it.url == channel.url }
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF151E2D)),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(channel.group, color = Color.LightGray, fontSize = 11.sp, maxLines = 1)
                         }
+                        TextButton(onClick = {
+                            favorites = if (isFavorite) favorites.filterNot { it.url == channel.url } else (listOf(channel) + favorites).take(500)
+                            TvChannelStore.write(context, "favorites", favorites)
+                        }, modifier = Modifier.focusable()) {
+                            Text(if (isFavorite) "★" else "☆", color = Color(0xFFFFD166), fontSize = 20.sp)
+                        }
+                        Button(onClick = {
+                            recent = (listOf(channel) + recent.filterNot { it.url == channel.url }).take(100)
+                            TvChannelStore.write(context, "recent", recent)
+                            onPlay(Uri.parse(channel.url))
+                        }, modifier = Modifier.focusable()) { Text("REGARDER") }
                     }
                 }
             }
         }
+        item { Spacer(Modifier.height(18.dp)) }
     }
 }
