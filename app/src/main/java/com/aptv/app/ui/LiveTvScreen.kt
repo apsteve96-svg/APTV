@@ -75,6 +75,7 @@ private fun parseM3u(content: String): List<LiveChannel> {
     val channels = mutableListOf<LiveChannel>()
     var pendingName = ""
     var pendingGroup = "Chaînes"
+    var pendingTvgId = ""
     content.lineSequence().take(100_000).forEach { raw ->
         val line = raw.trim()
         if (line.startsWith("#EXTINF", ignoreCase = true)) {
@@ -84,6 +85,7 @@ private fun parseM3u(content: String): List<LiveChannel> {
                 .ifBlank { "Chaîne ${channels.size + 1}" }
             pendingGroup = Regex("group-title=\"([^\"]*)\"")
                 .find(metadata)?.groupValues?.getOrNull(1)?.ifBlank { "Chaînes" } ?: "Chaînes"
+            pendingTvgId = Regex("tvg-id=\\"([^\\"]*)\\"").find(metadata)?.groupValues?.getOrNull(1).orEmpty()
         } else if (line.isNotBlank() && !line.startsWith("#") &&
             (line.startsWith("http://", true) || line.startsWith("https://", true))) {
             if (channels.size < 10_000) {
@@ -91,11 +93,12 @@ private fun parseM3u(content: String): List<LiveChannel> {
                     name = pendingName.ifBlank { "Chaîne ${channels.size + 1}" },
                     url = line,
                     group = pendingGroup,
-                    tvgId = Regex("tvg-id=\\"([^\\"]*)\\"").find(metadata)?.groupValues?.getOrNull(1).orEmpty()
+                    tvgId = pendingTvgId
                 )
             }
             pendingName = ""
             pendingGroup = "Chaînes"
+            pendingTvgId = ""
         }
     }
     return channels.distinctBy { it.url }
