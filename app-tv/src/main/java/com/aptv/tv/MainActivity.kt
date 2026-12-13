@@ -128,7 +128,8 @@ private fun AptvTvApp() {
             when (page) {
                 TvPage.HOME -> HomeScreen(context, notice, { navigate(TvPage.LIVE) }, { navigate(TvPage.WEB) },
                     { picker.launch(arrayOf("video/*")) }, { mediaUrl = it; playerUri = Uri.parse(it); playerIsLive = isLikelyLiveStream(Uri.parse(it)); navigate(TvPage.PLAYER) },
-                    { navigate(TvPage.DOWNLOADS) }, { navigate(TvPage.LIBRARY) }, { navigate(TvPage.EPG) }, { navigate(TvPage.SETTINGS) })
+                    { navigate(TvPage.DOWNLOADS) }, { navigate(TvPage.LIBRARY) }, { navigate(TvPage.EPG) }, { navigate(TvPage.SETTINGS) },
+                    { url -> mediaUrl = url; playerUri = Uri.parse(url); playerIsLive = true; navigate(TvPage.PLAYER) })
                 TvPage.LIVE -> UrlScreen("TV EN DIRECT", "Adresse d'un flux vidéo (HLS, MP4, etc.)",
                     mediaUrl, { mediaUrl = it }, "LIRE") {
                     if (mediaUrl.isNotBlank()) { playerUri = Uri.parse(mediaUrl.trim()); playerIsLive = true; navigate(TvPage.PLAYER) }
@@ -176,7 +177,8 @@ private fun AptvTvApp() {
 
 @Composable
 private fun HomeScreen(context: Context, notice: String, onLive: () -> Unit, onWeb: () -> Unit, onPlayer: () -> Unit,
-    onUrl: (String) -> Unit, onDownloads: () -> Unit, onLibrary: () -> Unit, onEpg: () -> Unit, onSettings: () -> Unit) {
+    onUrl: (String) -> Unit, onDownloads: () -> Unit, onLibrary: () -> Unit, onEpg: () -> Unit, onSettings: () -> Unit,
+    onPlayChannel: (String) -> Unit) {
     var url by remember { mutableStateOf("") }
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -230,7 +232,7 @@ private fun HomeScreen(context: Context, notice: String, onLive: () -> Unit, onW
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         recentChannels.forEach { channel ->
                             AssistChip(
-                                onClick = { onUrl(channel.url) },
+                                onClick = { onPlayChannel(channel.url) },
                                 label = { Text(channel.name, maxLines = 1) },
                                 modifier = Modifier.tvFocusIntoView().focusable()
                             )
@@ -242,7 +244,7 @@ private fun HomeScreen(context: Context, notice: String, onLive: () -> Unit, onW
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         favoriteChannels.forEach { channel ->
                             AssistChip(
-                                onClick = { onUrl(channel.url) },
+                                onClick = { onPlayChannel(channel.url) },
                                 label = { Text("★ " + channel.name, maxLines = 1) },
                                 modifier = Modifier.tvFocusIntoView().focusable()
                             )
