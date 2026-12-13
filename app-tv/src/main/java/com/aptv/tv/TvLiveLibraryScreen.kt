@@ -233,7 +233,7 @@ fun TvLiveLibraryScreen(onPlay: (Uri) -> Unit) {
                     if (playlists.isNotEmpty()) {
                         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             playlists.forEach { (name, url) ->
-                                AssistChip(onClick = { load(url, name) }, label = { Text(name) }, enabled = !loading)
+                                AssistChip(onClick = { load(url, name) }, label = { Text(name) }, enabled = !loading, modifier = Modifier.tvFocusIntoView().focusable())
                             }
                         }
                     }
