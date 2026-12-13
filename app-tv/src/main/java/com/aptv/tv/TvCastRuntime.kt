@@ -26,7 +26,17 @@ object TvCastRuntime {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var currentPlayer: ExoPlayer? = null
+    private var pendingLoad: Uri? = null
+
     @Volatile var onLoadRequested: ((Uri) -> Unit)? = null
+        set(value) {
+            field = value
+            if (value != null) {
+                val pending = pendingLoad
+                pendingLoad = null
+                if (pending != null) mainHandler.post { value(pending) }
+            }
+        }
 
     fun attachPlayer(player: ExoPlayer) {
         currentPlayer = player
@@ -42,7 +52,10 @@ object TvCastRuntime {
     }
 
     fun requestLoad(uri: Uri) {
-        mainHandler.post { onLoadRequested?.invoke(uri) }
+        mainHandler.post {
+            val callback = onLoadRequested
+            if (callback != null) callback(uri) else pendingLoad = uri
+        }
     }
 
     fun play() { currentPlayer?.play() }
