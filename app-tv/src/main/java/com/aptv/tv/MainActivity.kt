@@ -17,6 +17,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -124,7 +125,7 @@ private fun AptvTvApp() {
     )) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF090E18)) {
             when (page) {
-                TvPage.HOME -> HomeScreen(notice, { navigate(TvPage.LIVE) }, { navigate(TvPage.WEB) },
+                TvPage.HOME -> HomeScreen(context, notice, { navigate(TvPage.LIVE) }, { navigate(TvPage.WEB) },
                     { picker.launch(arrayOf("video/*")) }, { mediaUrl = it; playerUri = Uri.parse(it); playerIsLive = isLikelyLiveStream(Uri.parse(it)); navigate(TvPage.PLAYER) },
                     { navigate(TvPage.DOWNLOADS) }, { navigate(TvPage.LIBRARY) }, { navigate(TvPage.EPG) }, { navigate(TvPage.SETTINGS) })
                 TvPage.LIVE -> UrlScreen("TV EN DIRECT", "Adresse d'un flux vidéo (HLS, MP4, etc.)",
@@ -173,7 +174,7 @@ private fun AptvTvApp() {
 }
 
 @Composable
-private fun HomeScreen(notice: String, onLive: () -> Unit, onWeb: () -> Unit, onPlayer: () -> Unit,
+private fun HomeScreen(context: Context, notice: String, onLive: () -> Unit, onWeb: () -> Unit, onPlayer: () -> Unit,
     onUrl: (String) -> Unit, onDownloads: () -> Unit, onLibrary: () -> Unit, onEpg: () -> Unit, onSettings: () -> Unit) {
     var url by remember { mutableStateOf("") }
     val scrollState = rememberScrollState()
@@ -215,6 +216,38 @@ private fun HomeScreen(notice: String, onLive: () -> Unit, onWeb: () -> Unit, on
                 TvAction("BIBLIOTHÈQUE TV", onLibrary, Modifier.weight(1f))
                 TvAction("GUIDE TV / EPG", onEpg, Modifier.weight(1f))
                 TvAction("TÉLÉCHARGEMENTS", onDownloads, Modifier.weight(1f))
+            }
+        }
+
+        val recentChannels = remember(context) { TvChannelStore.read(context, "recent").take(8) }
+        val favoriteChannels = remember(context) { TvChannelStore.read(context, "favorites").take(8) }
+
+        if (recentChannels.isNotEmpty() || favoriteChannels.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (recentChannels.isNotEmpty()) {
+                    Text("REPRENDRE RAPIDEMENT", color = Color(0xFF42D6A4), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        recentChannels.forEach { channel ->
+                            AssistChip(
+                                onClick = { onUrl(channel.url) },
+                                label = { Text(channel.name, maxLines = 1) },
+                                modifier = Modifier.tvFocusIntoView().focusable()
+                            )
+                        }
+                    }
+                }
+                if (favoriteChannels.isNotEmpty()) {
+                    Text("MES CHAÎNES FAVORITES", color = Color(0xFF42D6A4), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        favoriteChannels.forEach { channel ->
+                            AssistChip(
+                                onClick = { onUrl(channel.url) },
+                                label = { Text("★ " + channel.name, maxLines = 1) },
+                                modifier = Modifier.tvFocusIntoView().focusable()
+                            )
+                        }
+                    }
+                }
             }
         }
 
