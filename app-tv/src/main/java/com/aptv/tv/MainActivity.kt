@@ -64,11 +64,12 @@ private enum class TvPage { HOME, LIVE, LIBRARY, EPG, WEB, PLAYER, DOWNLOADS, SE
 private fun AptvTvApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     DisposableEffect(context) {
-        TvLocalPairingServer.start(context)
-        onDispose { TvLocalPairingServer.stop() }
+        TvLocalPairingClient.start(context)
+        onDispose { TvLocalPairingClient.stop() }
     }
-    val pairingCode = TvLocalPairingServer.pairingCode
-    val isPaired = TvLocalPairingServer.isPaired
+    val pairingCode = TvLocalPairingClient.pairingCode
+    val isPaired = TvLocalPairingClient.isPaired
+    val phoneDetected = TvLocalPairingClient.phoneDetected
     var page by remember { mutableStateOf(TvPage.HOME) }
     var player by remember { mutableStateOf<ExoPlayer?>(null) }
     val pageHistory = remember { mutableStateListOf(TvPage.HOME) }
@@ -104,7 +105,7 @@ private fun AptvTvApp() {
     }
 
     SideEffect {
-        TvLocalPairingServer.commandHandler = { action, url ->
+        TvLocalPairingClient.commandHandler = { action, url ->
             when (action) {
                 "play" -> if (!url.isNullOrBlank()) {
                     playerUri = Uri.parse(url)
@@ -123,7 +124,7 @@ private fun AptvTvApp() {
     )) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF090E18)) {
             when (page) {
-                TvPage.HOME -> HomeScreen(notice, pairingCode, isPaired, { TvLocalPairingServer.resetPairing() },
+                TvPage.HOME -> HomeScreen(notice, pairingCode, isPaired, phoneDetected, { TvLocalPairingClient.resetPairing() },
                     { navigate(TvPage.LIVE) }, { navigate(TvPage.WEB) },
                     { picker.launch(arrayOf("video/*")) }, { mediaUrl = it; playerUri = Uri.parse(it); navigate(TvPage.PLAYER) },
                     { navigate(TvPage.DOWNLOADS) }, { navigate(TvPage.LIBRARY) }, { navigate(TvPage.EPG) }, { navigate(TvPage.SETTINGS) })
@@ -173,7 +174,7 @@ private fun AptvTvApp() {
 }
 
 @Composable
-private fun HomeScreen(notice: String, pairingCode: String, isPaired: Boolean, onResetPairing: () -> Unit,
+private fun HomeScreen(notice: String, pairingCode: String, isPaired: Boolean, phoneDetected: Boolean, onResetPairing: () -> Unit,
     onLive: () -> Unit, onWeb: () -> Unit, onPlayer: () -> Unit,
     onUrl: (String) -> Unit, onDownloads: () -> Unit, onLibrary: () -> Unit, onEpg: () -> Unit, onSettings: () -> Unit) {
     var url by remember { mutableStateOf("") }
@@ -209,7 +210,8 @@ private fun HomeScreen(notice: String, pairingCode: String, isPaired: Boolean, o
                     Text("ASSOCIER UN TÉLÉPHONE", color = Color(0xFF42D6A4), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                     Text(
                         if (isPaired) "Téléphone associé — prêt à recevoir les commandes."
-                        else "Connectez votre téléphone au même point d’accès Wi-Fi, ouvrez APTV puis saisissez ce code :",
+                        else if (phoneDetected) "Téléphone détecté sur le point d’accès. Saisissez ce code dans APTV mobile."
+                        else "Activez le point d’accès du téléphone, connectez-y la TV et ouvrez APTV mobile. Saisissez ensuite ce code :",
                         color = Color.White, fontSize = 15.sp
                     )
                 }
