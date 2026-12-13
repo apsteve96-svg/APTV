@@ -4,6 +4,7 @@ import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
 import android.webkit.WebChromeClient
@@ -19,6 +20,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -51,7 +53,8 @@ private const val VIDEO_SCAN_SCRIPT = """
     v.querySelectorAll('source').forEach(s => add(s.src, s.title || v.title || ('Vidéo ' + (i + 1))));
   });
   document.querySelectorAll('source').forEach((s, i) => add(s.src, s.title || ('Source vidéo ' + (i + 1))));
-  performance.getEntriesByType('resource').forEach(e => add(e.name, 'Flux vidéo'));
+  const resources = performance.getEntriesByType('resource');
+  resources.slice(Math.max(0, resources.length - 500)).forEach(e => add(e.name, 'Flux vidéo'));
   return Array.from(found, ([url, title]) => ({url, title})).slice(0, 12);
 })()
 """
@@ -77,13 +80,16 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var status by remember { mutableStateOf("Navigateur prêt") }
     var detectedVideos by remember { mutableStateOf(emptyList<BrowserVideo>()) }
+    val latestWebView by rememberUpdatedState(webView)
 
+    // Scan borné et moins fréquent : préserve la fluidité du WebView pendant le défilement.
     LaunchedEffect(webView) {
         while (true) {
+            delay(3500)
             val current = webView
-            if (current != null) {
+            if (current != null && current.url?.startsWith("http") == true) {
                 current.evaluateJavascript(VIDEO_SCAN_SCRIPT) { raw ->
-                    try {
+                    runCatching {
                         val array = JSONArray(raw ?: "[]")
                         val found = (0 until array.length()).mapNotNull { index ->
                             val item = array.optJSONObject(index) ?: return@mapNotNull null
@@ -92,11 +98,10 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
                                 BrowserVideo(url, item.optString("title", "Vidéo détectée"))
                             } else null
                         }.distinctBy { it.url }.take(12)
-                        detectedVideos = found
-                    } catch (_: Exception) { }
+                        if (found != detectedVideos) detectedVideos = found
+                    }
                 }
             }
-            delay(1800)
         }
     }
 
@@ -132,7 +137,18 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
     }
 
     DisposableEffect(Unit) {
-        onDispose { webView?.stopLoading() }
+        onDispose {
+            latestWebView?.let { view ->
+                runCatching {
+                    view.stopLoading()
+                    view.loadUrl("about:blank")
+                    view.clearHistory()
+                    view.removeAllViews()
+                    view.destroy()
+                }
+            }
+            webView = null
+        }
     }
 
     Column(
@@ -202,20 +218,37 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
         }
 
         if (detectedVideos.isNotEmpty()) {
-            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF152A2A))) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF152A2A))
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("VIDÉOS DÉTECTÉES", color = Color(0xFF42D6A4), fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.width(8.dp))
-                        Text(detectedVideos.size.toString() + " flux", color = Color.LightGray, fontSize = 12.sp)
+                        Text("FLUX VIDÉO DÉTECTÉS", color = Color(0xFF42D6A4), fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(10.dp))
+                        Text(detectedVideos.size.toString() + " disponible(s)", color = Color.LightGray, fontSize = 12.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text("OK pour lire dans APTV", color = Color.White, fontSize = 11.sp)
                     }
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-                        detectedVideos.forEachIndexed { index, video ->
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                        contentPadding = PaddingValues(vertical = 3.dp)
+                    ) {
+                        items(detectedVideos, key = { it.url }) { video ->
+                            val host = runCatching { Uri.parse(video.url).host.orEmpty() }.getOrDefault("")
                             Button(
                                 onClick = { onPlayDetected(Uri.parse(video.url)) },
-                                modifier = Modifier.padding(end = 8.dp).focusable()
+                                modifier = Modifier.widthIn(min = 220.dp, max = 330.dp).heightIn(min = 58.dp)
+                                    .focusable()
                             ) {
-                                Text("▶ " + video.title.ifBlank { "Vidéo " + (index + 1) }, maxLines = 1)
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("▶  " + video.title.ifBlank { "Flux vidéo" }, maxLines = 1)
+                                    Text(host, maxLines = 1, fontSize = 10.sp, color = Color.White.copy(alpha = 0.8f))
+                                }
                             }
                         }
                     }
@@ -309,7 +342,9 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
                     settings.allowContentAccess = false
                     settings.javaScriptCanOpenWindowsAutomatically = false
                     settings.setSupportMultipleWindows(false)
-                    settings.safeBrowsingEnabled = true
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        settings.safeBrowsingEnabled = true
+                    }
                     CookieManager.getInstance().setAcceptCookie(true)
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     applyBrowserMode(this, desktopMode)
