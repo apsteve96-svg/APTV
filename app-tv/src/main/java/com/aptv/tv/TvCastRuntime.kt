@@ -3,9 +3,9 @@ package com.aptv.tv
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import androidx.media.session.MediaSessionCompat
-import androidx.media.session.PlaybackStateCompat
-import androidx.media.MediaMetadataCompat
+import android.support.v4.media.session.MediaSessionCompat
+import android.support.v4.media.session.PlaybackStateCompat
+import android.support.v4.media.MediaMetadataCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
