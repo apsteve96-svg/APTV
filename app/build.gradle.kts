@@ -11,8 +11,8 @@ android {
         applicationId = "com.aptv.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 10
-        versionName = "2.8.0"
+        versionCode = 11
+        versionName = "2.9.0"
     }
 
     signingConfigs {
@@ -59,6 +59,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
     implementation("androidx.media3:media3-exoplayer-dash:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
+    implementation("androidx.media3:media3-ui-compose-material3:1.11.1")
     implementation("androidx.media3:media3-session:1.11.1")
     implementation("androidx.media3:media3-cast:1.11.1")
     implementation("com.github.yinnho:UPnPCast:v1.3.0")
