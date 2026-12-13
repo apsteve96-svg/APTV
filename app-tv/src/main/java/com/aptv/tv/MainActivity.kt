@@ -5,6 +5,12 @@ import android.content.Context
 import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
+import android.support.v4.media.session.MediaSessionCompat
+import com.google.android.gms.cast.tv.CastReceiverContext
+import com.google.android.gms.cast.tv.media.MediaLoadCommandCallback
+import com.google.android.gms.cast.tv.media.MediaLoadRequestData
+import com.google.android.gms.tasks.Task
+import com.google.android.gms.tasks.Tasks
 import android.os.Bundle
 import android.os.Environment
 import android.webkit.WebView
@@ -51,10 +57,63 @@ import androidx.media3.ui.PlayerView
 import androidx.media3.ui.TrackSelectionDialogBuilder
 
 class MainActivity : ComponentActivity() {
+    private var castMediaSession: MediaSessionCompat? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.decorView.keepScreenOn = true
+
+        val receiverContext = CastReceiverContext.getInstance()
+        val mediaManager = receiverContext.mediaManager
+        val session = MediaSessionCompat(this, "APTV-TV")
+        session.isActive = true
+        TvCastRuntime.bindSession(session)
+        TvCastRuntime.setSession(session)
+        castMediaSession = session
+        mediaManager.setSessionCompatToken(session.sessionToken)
+        mediaManager.setMediaLoadCommandCallback(object : MediaLoadCommandCallback() {
+            override fun onLoad(
+                senderId: String?,
+                loadRequestData: MediaLoadRequestData
+            ): Task<MediaLoadRequestData> {
+                val mediaInfo = loadRequestData.mediaInfo
+                val rawUrl = mediaInfo?.contentUrl ?: mediaInfo?.contentId
+                if (rawUrl.isNullOrBlank()) {
+                    return Tasks.forException(IllegalArgumentException("Cast load request has no playable URL"))
+                }
+                TvCastRuntime.requestLoad(Uri.parse(rawUrl))
+                mediaManager.setDataFromLoad(loadRequestData)
+                return Tasks.forResult(loadRequestData)
+            }
+        })
+
         setContent { AptvTvApp() }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        CastReceiverContext.getInstance().start()
+        CastReceiverContext.getInstance().mediaManager.onNewIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        CastReceiverContext.getInstance().mediaManager.onNewIntent(intent)
+    }
+
+    override fun onStop() {
+        CastReceiverContext.getInstance().stop()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        CastReceiverContext.getInstance().mediaManager.setSessionCompatToken(null)
+        castMediaSession?.isActive = false
+        castMediaSession?.release()
+        castMediaSession = null
+        TvCastRuntime.setSession(null)
+        super.onDestroy()
     }
 }
 
@@ -85,6 +144,14 @@ private fun AptvTvApp() {
     var downloadUrl by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("Prêt") }
     var playerUri by remember { mutableStateOf<Uri?>(null) }
+    DisposableEffect(Unit) {
+        TvCastRuntime.onLoadRequested = { uri ->
+            playerUri = uri
+            navigate(TvPage.PLAYER)
+        }
+        onDispose { TvCastRuntime.onLoadRequested = null }
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
@@ -351,7 +418,9 @@ private fun VideoScreen(uri: Uri, onPlayer: (ExoPlayer) -> Unit, onSettings: () 
     val bufferLabel = exo.bufferedPercentage.toString() + "% / " + (exo.totalBufferedDuration / 1000) + " s"
     DisposableEffect(exo, resumePrefs, resumeKey) {
         onPlayer(exo)
+        TvCastRuntime.attachPlayer(exo)
         onDispose {
+            TvCastRuntime.detachPlayer(exo)
             if (exo.playbackState != Player.STATE_ENDED && exo.currentPosition > 5_000L) {
                 resumePrefs.edit().putLong(resumeKey, exo.currentPosition).apply()
             } else {
