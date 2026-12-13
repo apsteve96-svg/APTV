@@ -156,10 +156,6 @@ private enum class AppPage {
 @Composable
 private fun APTVApp() {
     val context = LocalContext.current
-    DisposableEffect(context) {
-        LocalTvPairingSession.start()
-        onDispose { LocalTvPairingSession.stop() }
-    }
     val tvMode = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
     var language by remember { mutableStateOf(AppLanguageRepository.load(context)) }
 
@@ -190,6 +186,12 @@ private fun APTVApp() {
     }
 
     var page by remember { mutableStateOf(AppPage.HOME) }
+
+    // Start the local hotspot listener only while the user is on the TV remote page.
+    DisposableEffect(page) {
+        if (page == AppPage.TV_REMOTE) LocalTvPairingSession.start()
+        onDispose { if (page == AppPage.TV_REMOTE) LocalTvPairingSession.stop() }
+    }
 
     var controllerPlaying by remember {
         mutableStateOf(false)
@@ -324,6 +326,7 @@ private fun APTVApp() {
                         page = AppPage.PLAYER
                     },
                     onOpenLiveTv = { page = AppPage.LIVE_TV },
+                    onOpenTvRemote = { page = AppPage.TV_REMOTE },
                     tvMode = tvMode
                 )
 
