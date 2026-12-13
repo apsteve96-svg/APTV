@@ -74,7 +74,7 @@ fun TvPlayerSettingsScreen(onBack: () -> Unit) {
                 Text("PARAMÈTRES AVANCÉS DU LECTEUR", color = Color(0xFF42D6A4), fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Réglages appliqués au prochain lancement d'une vidéo.", color = Color.LightGray)
             }
-            Button(onClick = onBack, modifier = Modifier.focusable()) { Text("RETOUR") }
+            Button(onClick = onBack, modifier = Modifier.tvFocusIntoView().focusable()) { Text("RETOUR") }
         }
         HorizontalDivider()
         Text("PROFIL RÉSEAU", fontSize = 18.sp, fontWeight = FontWeight.Bold)
@@ -84,7 +84,7 @@ fun TvPlayerSettingsScreen(onBack: () -> Unit) {
                 selected = config.profile == profile,
                 onClick = { change(config.copy(profile = profile)) },
                 label = { Text(profile.title) },
-                modifier = Modifier.focusable()
+                modifier = Modifier.tvFocusIntoView().focusable()
             )
         }
         Text(when (config.profile) {
@@ -98,7 +98,7 @@ fun TvPlayerSettingsScreen(onBack: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             listOf(480, 720, 1080, 2160).forEach { h ->
                 FilterChip(selected = config.maxHeight == h, onClick = { change(config.copy(maxHeight = h)) },
-                    label = { Text(if (h == 2160) "4K" else "${h}p") }, modifier = Modifier.focusable())
+                    label = { Text(if (h == 2160) "4K" else "${h}p") }, modifier = Modifier.tvFocusIntoView().focusable())
             }
         }
         HorizontalDivider()
@@ -106,13 +106,13 @@ fun TvPlayerSettingsScreen(onBack: () -> Unit) {
         OutlinedTextField(
             value = config.audioLanguage,
             onValueChange = { change(config.copy(audioLanguage = it)) },
-            modifier = Modifier.fillMaxWidth(), singleLine = true,
+            modifier = Modifier.fillMaxWidth().tvFocusIntoView(), singleLine = true,
             label = { Text("Langue audio préférée (ex. fr, en)") }
         )
         OutlinedTextField(
             value = config.subtitleLanguage,
             onValueChange = { change(config.copy(subtitleLanguage = it)) },
-            modifier = Modifier.fillMaxWidth(), singleLine = true,
+            modifier = Modifier.fillMaxWidth().tvFocusIntoView(), singleLine = true,
             label = { Text("Langue des sous-titres (ex. fr, en)") }
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -124,7 +124,7 @@ fun TvPlayerSettingsScreen(onBack: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { rate ->
                 FilterChip(selected = config.speed == rate, onClick = { change(config.copy(speed = rate)) },
-                    label = { Text("${rate}x") }, modifier = Modifier.focusable())
+                    label = { Text("${rate}x") }, modifier = Modifier.tvFocusIntoView().focusable())
             }
         }
         Text("Le décodage vidéo reste confié aux décodeurs Android/Media3 disponibles sur le téléviseur. Le lecteur ne force pas un faux mode logiciel ou matériel.", color = Color.LightGray, fontSize = 12.sp)
