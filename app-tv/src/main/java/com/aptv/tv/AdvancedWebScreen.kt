@@ -180,7 +180,7 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
                     applyBrowserMode(view, desktopMode)
                     view.reload()
                 }
-            }) { Text(if (desktopMode) "MODE MOBILE" else "MODE ORDINATEUR") }
+            }, modifier = Modifier.tvFocusIntoView().focusable()) { Text(if (desktopMode) "MODE MOBILE" else "MODE ORDINATEUR") }
         }
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -305,12 +305,14 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
                         FilterChip(
                             selected = collectionTab == "favorites",
                             onClick = { collectionTab = "favorites" },
-                            label = { Text("★ FAVORIS (" + bookmarks.size + ")") }
+                            label = { Text("★ FAVORIS (" + bookmarks.size + ")") },
+                            modifier = Modifier.tvFocusIntoView().focusable()
                         )
                         FilterChip(
                             selected = collectionTab == "history",
                             onClick = { collectionTab = "history" },
-                            label = { Text("HISTORIQUE (" + history.size + ")") }
+                            label = { Text("HISTORIQUE (" + history.size + ")") },
+                            modifier = Modifier.tvFocusIntoView().focusable()
                         )
                     }
                     HorizontalDivider()
