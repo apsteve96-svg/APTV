@@ -54,15 +54,16 @@ object LocalTvPairingSession {
                 mainHandler.post { message = "Point de connexion APTV prêt. Allumez la TV." }
                 while (running.get()) {
                     val incoming = listener.accept()
-                    incoming.soTimeout = 0
+                    incoming.soTimeout = 5000
                     val input = BufferedReader(InputStreamReader(incoming.getInputStream(), Charsets.UTF_8))
                     val output = PrintWriter(incoming.getOutputStream(), true)
-                    val hello = input.readLine()
+                    val hello = try { input.readLine() } catch (_: Exception) { null }
                     val data = runCatching { JSONObject(hello ?: "") }.getOrNull()
-                    if (data?.optString("action") != "hello" || data.optString("device") != "APTV Smart TV") {
+                    if (data == null || data.optString("action") != "hello" || data.optString("device") != "APTV Smart TV") {
                         incoming.close()
                         continue
                     }
+                    incoming.soTimeout = 5000
                     synchronized(lock) {
                         try { client?.close() } catch (_: Exception) { }
                         client = incoming
