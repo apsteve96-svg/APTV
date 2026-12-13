@@ -142,24 +142,42 @@ fun AptvHome(
             AptvLogo(logoSize = if (tvMode) 104.dp else 84.dp)
         }
 
-        if (tvMode) {
-            SectionTitle(tr(language, "quick_access"))
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                val quickActions: List<Triple<String, String, () -> Unit>> = listOf(
-                    Triple(tr(language, "live_tv").uppercase(), tr(language, "channels_guide"), onOpenLiveTv),
-                    Triple(tr(language, "free_films").uppercase(), "Plex · Filmzie · Archive", { onOpenUrl(FREE_STREAMING_SITES.first().url) }),
-                    Triple(tr(language, "browser").uppercase(), tr(language, "explore_web"), onResumeBrowser),
-                    Triple(tr(language, "player").uppercase(), tr(language, "play_video"), onOpenPlayer)
-                )
-                quickActions.forEach { (title, subtitle, action) ->
-                    FocusCard(onClick = action, modifier = Modifier.width(238.dp).height(116.dp)) {
-                        Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.Center) {
-                            Text(title, color = AptvColors.BlueLight, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                            Text(subtitle, color = AptvColors.TextMuted, fontSize = 12.sp)
-                        }
+        SectionTitle(tr(language, "quick_access"))
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(if (tvMode) 16.dp else 10.dp)
+        ) {
+            val quickActions: List<Triple<String, String, () -> Unit>> = listOf(
+                Triple(tr(language, "live_tv").uppercase(), tr(language, "channels_guide"), onOpenLiveTv),
+                Triple(tr(language, "free_films").uppercase(), "Plex · Filmzie · Archive", { onOpenUrl(FREE_STREAMING_SITES.first().url) }),
+                Triple(tr(language, "browser").uppercase(), tr(language, "explore_web"), onResumeBrowser),
+                Triple(tr(language, "player").uppercase(), tr(language, "play_video"), onOpenPlayer)
+            )
+            quickActions.forEach { (title, subtitle, action) ->
+                FocusCard(
+                    onClick = action,
+                    modifier = Modifier
+                        .width(if (tvMode) 238.dp else 164.dp)
+                        .height(if (tvMode) 116.dp else 92.dp)
+                ) {
+                    Column(
+                        Modifier.fillMaxSize().padding(if (tvMode) 18.dp else 12.dp),
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            title,
+                            color = AptvColors.BlueLight,
+                            fontSize = if (tvMode) 17.sp else 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1
+                        )
+                        Text(
+                            subtitle,
+                            color = AptvColors.TextMuted,
+                            fontSize = if (tvMode) 12.sp else 10.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
