@@ -217,7 +217,7 @@ fun TvEpgScreen(onPlay: (Uri) -> Unit) {
     val programmesByChannel = remember(programmes) { programmes.groupBy { it.channelId } }
     val visibleChannels = channels.filter { channel ->
         channel.name.contains(search, true) || channel.group.contains(search, true)
-    }.take(250)
+    }
 
     fun programmesFor(channel: TvChannel): List<TvProgramme> {
         val ids = buildSet {
@@ -249,7 +249,7 @@ fun TvEpgScreen(onPlay: (Uri) -> Unit) {
         item {
             OutlinedTextField(
                 value = guideUrl, onValueChange = { guideUrl = it },
-                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                modifier = Modifier.fillMaxWidth().tvFocusIntoView(), singleLine = true,
                 label = { Text("Adresse du guide XMLTV (XML ou XML.GZ)") }
             )
         }
