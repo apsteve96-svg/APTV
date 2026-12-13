@@ -45,6 +45,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.C
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
@@ -101,10 +104,12 @@ private fun AptvTvApp() {
     var downloadUrl by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("Prêt") }
     var playerUri by remember { mutableStateOf<Uri?>(null) }
+    var playerIsLive by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
             playerUri = uri
+            playerIsLive = false
             navigate(TvPage.PLAYER)
         }
     }
@@ -120,19 +125,19 @@ private fun AptvTvApp() {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF090E18)) {
             when (page) {
                 TvPage.HOME -> HomeScreen(notice, { navigate(TvPage.LIVE) }, { navigate(TvPage.WEB) },
-                    { picker.launch(arrayOf("video/*")) }, { mediaUrl = it; playerUri = Uri.parse(it); navigate(TvPage.PLAYER) },
+                    { picker.launch(arrayOf("video/*")) }, { mediaUrl = it; playerUri = Uri.parse(it); playerIsLive = isLikelyLiveStream(Uri.parse(it)); navigate(TvPage.PLAYER) },
                     { navigate(TvPage.DOWNLOADS) }, { navigate(TvPage.LIBRARY) }, { navigate(TvPage.EPG) }, { navigate(TvPage.SETTINGS) })
                 TvPage.LIVE -> UrlScreen("TV EN DIRECT", "Adresse d'un flux vidéo (HLS, MP4, etc.)",
                     mediaUrl, { mediaUrl = it }, "LIRE") {
-                    if (mediaUrl.isNotBlank()) { playerUri = Uri.parse(mediaUrl.trim()); navigate(TvPage.PLAYER) }
+                    if (mediaUrl.isNotBlank()) { playerUri = Uri.parse(mediaUrl.trim()); playerIsLive = true; navigate(TvPage.PLAYER) }
                     else notice = "Saisis d'abord l'adresse du flux."
                 }
-                TvPage.LIBRARY -> TvLiveLibraryScreen { uri -> playerUri = uri; navigate(TvPage.PLAYER) }
-                TvPage.EPG -> TvEpgScreen(onPlay = { uri -> playerUri = uri; navigate(TvPage.PLAYER) })
-                TvPage.WEB -> WebScreen { uri -> playerUri = uri; navigate(TvPage.PLAYER) }
+                TvPage.LIBRARY -> TvLiveLibraryScreen { uri -> playerUri = uri; playerIsLive = true; navigate(TvPage.PLAYER) }
+                TvPage.EPG -> TvEpgScreen(onPlay = { uri -> playerUri = uri; playerIsLive = true; navigate(TvPage.PLAYER) })
+                TvPage.WEB -> WebScreen { uri -> playerUri = uri; playerIsLive = isLikelyLiveStream(uri); navigate(TvPage.PLAYER) }
                 TvPage.PLAYER -> {
                     val uri = playerUri
-                    if (uri != null) VideoScreen(uri, onPlayer = { player = it }, onSettings = { navigate(TvPage.SETTINGS) }) else CenterMessage("Aucune vidéo sélectionnée")
+                    if (uri != null) VideoScreen(uri, isLive = playerIsLive, onPlayer = { player = it }, onSettings = { navigate(TvPage.SETTINGS) }) else CenterMessage("Aucune vidéo sélectionnée")
                 }
                 TvPage.SETTINGS -> TvPlayerSettingsScreen(onBack = { goBack() })
                 TvPage.DOWNLOADS -> DownloadsScreen(
@@ -160,7 +165,7 @@ private fun AptvTvApp() {
                             } catch (e: Exception) { notice = "Échec : " + (e.message ?: "erreur inconnue") }
                         } else notice = "Adresse HTTP ou HTTPS requise."
                     },
-                    onPlay = { uri -> playerUri = uri; navigate(TvPage.PLAYER) }
+                    onPlay = { uri -> playerUri = uri; playerIsLive = false; navigate(TvPage.PLAYER) }
                 )
             }
         }
@@ -314,8 +319,16 @@ private fun UrlScreen(title: String, hint: String, value: String, onValue: (Stri
     }
 }
 
+
+private fun isLikelyLiveStream(uri: Uri): Boolean {
+    val path = uri.path.orEmpty().lowercase()
+    val full = uri.toString().lowercase()
+    return path.endsWith(".m3u8") || path.endsWith(".mpd") ||
+        full.contains("playlist.m3u") || full.contains("/live/") || full.contains("type=m3u8")
+}
+
 @Composable
-private fun VideoScreen(uri: Uri, onPlayer: (ExoPlayer) -> Unit, onSettings: () -> Unit) {
+private fun VideoScreen(uri: Uri, isLive: Boolean, onPlayer: (ExoPlayer) -> Unit, onSettings: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val config = remember(context) { TvPlaybackConfig.read(context) }
     val trackSelector = remember(context, config) {
@@ -329,6 +342,20 @@ private fun VideoScreen(uri: Uri, onPlayer: (ExoPlayer) -> Unit, onSettings: () 
             parameters = builder.build()
         }
     }
+    // HTTP robuste pour les flux IPTV : délais réseau explicites, redirections
+    // inter-protocoles autorisées et politique de nouvelle tentative sur les segments.
+    val dataSourceFactory = remember(context) {
+        DefaultHttpDataSource.Factory()
+            .setConnectTimeoutMs(15_000)
+            .setReadTimeoutMs(30_000)
+            .setAllowCrossProtocolRedirects(true)
+            .setUserAgent("APTV-Ultimate-TV/1.0")
+    }
+    val mediaSourceFactory = remember(dataSourceFactory) {
+        DefaultMediaSourceFactory(context)
+            .setDataSourceFactory(dataSourceFactory)
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(6))
+    }
     val loadControl = remember(config.profile) {
         DefaultLoadControl.Builder()
             .setBufferDurationsMs(config.profile.minBufferMs, config.profile.maxBufferMs,
@@ -340,14 +367,15 @@ private fun VideoScreen(uri: Uri, onPlayer: (ExoPlayer) -> Unit, onSettings: () 
     }
     val resumeKey = remember(uri) { "position_" + uri.toString().hashCode() }
     val exo = remember(uri, trackSelector) {
-        ExoPlayer.Builder(context)
+        ExoPlayer.Builder(context, mediaSourceFactory)
             .setTrackSelector(trackSelector)
             .setLoadControl(loadControl)
             .build()
             .apply {
                 setMediaItem(MediaItem.fromUri(uri))
                 prepare()
-                val savedPosition = resumePrefs.getLong(resumeKey, 0L)
+                // Ne jamais restaurer une position VOD sur une chaîne en direct.
+                val savedPosition = if (isLive) 0L else resumePrefs.getLong(resumeKey, 0L)
                 if (savedPosition > 5_000L) seekTo(savedPosition)
                 setPlaybackParameters(PlaybackParameters(config.speed))
                 playWhenReady = true
@@ -368,7 +396,7 @@ private fun VideoScreen(uri: Uri, onPlayer: (ExoPlayer) -> Unit, onSettings: () 
     DisposableEffect(exo, resumePrefs, resumeKey) {
         onPlayer(exo)
         onDispose {
-            if (exo.playbackState != Player.STATE_ENDED && exo.currentPosition > 5_000L) {
+            if (!isLive && exo.playbackState != Player.STATE_ENDED && exo.currentPosition > 5_000L) {
                 resumePrefs.edit().putLong(resumeKey, exo.currentPosition).apply()
             } else {
                 resumePrefs.edit().remove(resumeKey).apply()
