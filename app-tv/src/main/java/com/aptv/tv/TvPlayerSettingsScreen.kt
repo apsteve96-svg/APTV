@@ -117,7 +117,7 @@ fun TvPlayerSettingsScreen(onBack: () -> Unit) {
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Activer les sous-titres quand disponibles", modifier = Modifier.weight(1f))
-            Switch(checked = config.subtitlesEnabled, onCheckedChange = { change(config.copy(subtitlesEnabled = it)) })
+            Switch(checked = config.subtitlesEnabled, onCheckedChange = { change(config.copy(subtitlesEnabled = it)) }, modifier = Modifier.tvFocusIntoView().focusable())
         }
         HorizontalDivider()
         Text("VITESSE DE LECTURE", fontSize = 18.sp, fontWeight = FontWeight.Bold)
