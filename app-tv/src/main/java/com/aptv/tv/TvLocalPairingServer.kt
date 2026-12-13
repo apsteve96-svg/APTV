@@ -29,7 +29,7 @@ object TvLocalPairingServer {
     private const val SERVICE_NAME = "APTV-TV"
     private const val CODE_TTL_MS = 5 * 60 * 1000L
     private val random = SecureRandom()
-    private val executor = Executors.newSingleThreadExecutor()
+    private val executor = Executors.newCachedThreadPool()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val running = AtomicBoolean(false)
 
@@ -104,7 +104,7 @@ object TvLocalPairingServer {
             try {
                 client.soTimeout = 5_000
                 val reader = BufferedReader(InputStreamReader(client.getInputStream(), Charsets.UTF_8))
-                val writer = PrintWriter(client.getOutputStream(), true, Charsets.UTF_8)
+                val writer = PrintWriter(client.getOutputStream(), true)
                 val line = reader.readLine()?.take(16_384) ?: return
                 val request = JSONObject(line)
                 val action = request.optString("action")
