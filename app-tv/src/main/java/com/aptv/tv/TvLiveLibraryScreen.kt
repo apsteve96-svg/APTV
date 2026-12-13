@@ -193,7 +193,7 @@ fun TvLiveLibraryScreen(onPlay: (Uri) -> Unit) {
                         },
                         label = { Text(country.label) },
                         enabled = !loading,
-                        modifier = Modifier.focusable()
+                        modifier = Modifier.tvFocusIntoView().focusable()
                     )
                 }
             }
@@ -201,7 +201,7 @@ fun TvLiveLibraryScreen(onPlay: (Uri) -> Unit) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("CHAÎNES", "FAVORIS", "RÉCENTS").forEach { tab ->
-                    FilterChip(selected = activeTab == tab, onClick = { activeTab = tab }, label = { Text(tab) }, modifier = Modifier.focusable())
+                    FilterChip(selected = activeTab == tab, onClick = { activeTab = tab }, label = { Text(tab) }, modifier = Modifier.tvFocusIntoView().focusable())
                 }
                 Spacer(Modifier.weight(1f))
                 Text("${shown.size} résultat(s)", color = Color.LightGray)
@@ -210,7 +210,7 @@ fun TvLiveLibraryScreen(onPlay: (Uri) -> Unit) {
         item {
             OutlinedTextField(
                 search, { search = it },
-                modifier = Modifier.fillMaxWidth().focusable(),
+                modifier = Modifier.fillMaxWidth().tvFocusIntoView().focusable(),
                 singleLine = true,
                 label = { Text("Rechercher une chaîne ou une catégorie") }
             )
@@ -269,14 +269,14 @@ fun TvLiveLibraryScreen(onPlay: (Uri) -> Unit) {
                         TextButton(onClick = {
                             favorites = if (isFavorite) favorites.filterNot { it.url == channel.url } else (listOf(channel) + favorites).take(500)
                             TvChannelStore.write(context, "favorites", favorites)
-                        }, modifier = Modifier.focusable()) {
+                        }, modifier = Modifier.tvFocusIntoView().focusable()) {
                             Text(if (isFavorite) "★" else "☆", color = Color(0xFFFFD166), fontSize = 20.sp)
                         }
                         Button(onClick = {
                             recent = (listOf(channel) + recent.filterNot { it.url == channel.url }).take(100)
                             TvChannelStore.write(context, "recent", recent)
                             onPlay(Uri.parse(channel.url))
-                        }, modifier = Modifier.focusable()) { Text("REGARDER") }
+                        }, modifier = Modifier.tvFocusIntoView().focusable()) { Text("REGARDER") }
                     }
                 }
             }
