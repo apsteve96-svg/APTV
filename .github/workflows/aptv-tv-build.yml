@@ -1,0 +1,50 @@
+name: APTV Smart TV Build
+
+on:
+  push:
+    branches:
+      - feature/aptv-local-pairing-tv
+  pull_request:
+    branches:
+      - feature/android-tv-edition
+    paths:
+      - "app-tv/**"
+      - "gradle/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+
+permissions:
+  contents: read
+
+jobs:
+  build-tv:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
+
+      - name: Build Smart TV debug APK
+        run: gradle --no-daemon :app-tv:assembleDebug
+
+      - name: Upload Smart TV APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aptv-smart-tv-debug
+          path: app-tv/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
