@@ -192,7 +192,7 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
                 label = { Text("Adresse web ou recherche") },
                 textStyle = LocalTextStyle.current.copy(fontSize = 15.sp)
             )
-            Button(onClick = { navigate(address) }, modifier = Modifier.height(54.dp).focusable()) {
+            Button(onClick = { navigate(address) }, modifier = Modifier.height(54.dp).tvFocusIntoView().focusable()) {
                 Text("ALLER")
             }
         }
@@ -201,17 +201,17 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
             OutlinedButton(onClick = {
                 webView?.goBack()
                 updateNavigation(webView)
-            }, enabled = canGoBack, modifier = Modifier.focusable()) { Text("◀") }
+            }, enabled = canGoBack, modifier = Modifier.tvFocusIntoView().focusable()) { Text("◀") }
             OutlinedButton(onClick = {
                 webView?.goForward()
                 updateNavigation(webView)
-            }, enabled = canGoForward, modifier = Modifier.focusable()) { Text("▶") }
-            OutlinedButton(onClick = { webView?.reload() }, modifier = Modifier.focusable()) { Text("ACTUALISER") }
-            OutlinedButton(onClick = { navigate(WEB_HOME) }, modifier = Modifier.focusable()) { Text("ACCUEIL") }
+            }, enabled = canGoForward, modifier = Modifier.tvFocusIntoView().focusable()) { Text("▶") }
+            OutlinedButton(onClick = { webView?.reload() }, modifier = Modifier.tvFocusIntoView().focusable()) { Text("ACTUALISER") }
+            OutlinedButton(onClick = { navigate(WEB_HOME) }, modifier = Modifier.tvFocusIntoView().focusable()) { Text("ACCUEIL") }
             if (detectedVideos.isNotEmpty()) {
                 OutlinedButton(
                     onClick = { focusDetectedVideos = true },
-                    modifier = Modifier.focusable()
+                    modifier = Modifier.tvFocusIntoView().focusable()
                 ) { Text("FLUX (" + detectedVideos.size + ")") }
             }
             OutlinedButton(onClick = {
@@ -221,8 +221,8 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
                     prefs.edit().putStringSet("bookmarks", bookmarks.toSet()).apply()
                     status = "Favori enregistré"
                 }
-            }, modifier = Modifier.focusable()) { Text("★ FAVORI") }
-            OutlinedButton(onClick = { showBookmarks = !showBookmarks }, modifier = Modifier.focusable()) {
+            }, modifier = Modifier.tvFocusIntoView().focusable()) { Text("★ FAVORI") }
+            OutlinedButton(onClick = { showBookmarks = !showBookmarks }, modifier = Modifier.tvFocusIntoView().focusable()) {
                 Text(if (showBookmarks) "MASQUER" else "FAVORIS")
             }
         }
@@ -263,7 +263,7 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
                             Button(
                                 onClick = { onPlayDetected(Uri.parse(video.url)) },
                                 modifier = Modifier.widthIn(min = 220.dp, max = 330.dp).heightIn(min = 58.dp)
-                                    .then(focusModifier).focusable()
+                                    .then(focusModifier).tvFocusIntoView().focusable()
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text("▶  " + video.title.ifBlank { "Flux vidéo" }, maxLines = 1)
