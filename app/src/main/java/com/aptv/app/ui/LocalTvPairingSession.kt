@@ -121,9 +121,23 @@ object LocalTvPairingSession {
         if (active == null || active.isClosed || input == null || output == null) {
             throw IllegalStateException("Télévision APTV non connectée. Vérifiez le point d’accès.")
         }
-        output.println(payload.toString())
-        val line = input.readLine() ?: throw IllegalStateException("La télévision a fermé la connexion.")
-        return JSONObject(line)
+        try {
+            output.println(payload.toString())
+            val line = input.readLine() ?: throw IllegalStateException("La télévision a fermé la connexion.")
+            JSONObject(line)
+        } catch (e: Exception) {
+            try { active.close() } catch (_: Exception) { }
+            client = null
+            reader = null
+            writer = null
+            authToken = null
+            mainHandler.post {
+                tvDetected = false
+                paired = false
+                message = "La TV s’est déconnectée. Vérifie le point d’accès."
+            }
+            throw e
+        }
     }
 
     fun disconnect() {
