@@ -70,6 +70,14 @@ private fun AptvTvApp() {
     val pairingCode = TvLocalPairingClient.pairingCode
     val isPaired = TvLocalPairingClient.isPaired
     val phoneDetected = TvLocalPairingClient.phoneDetected
+    LaunchedEffect(pairingCode, isPaired) {
+        if (!isPaired) {
+            delay(5 * 60 * 1000L)
+            if (!TvLocalPairingClient.isPaired && TvLocalPairingClient.pairingCode == pairingCode) {
+                TvLocalPairingClient.resetPairing()
+            }
+        }
+    }
     var page by remember { mutableStateOf(TvPage.HOME) }
     var player by remember { mutableStateOf<ExoPlayer?>(null) }
     val pageHistory = remember { mutableStateListOf(TvPage.HOME) }
@@ -211,7 +219,7 @@ private fun HomeScreen(notice: String, pairingCode: String, isPaired: Boolean, p
                     Text(
                         if (isPaired) "Téléphone associé — prêt à recevoir les commandes."
                         else if (phoneDetected) "Téléphone détecté sur le point d’accès. Saisissez ce code dans APTV mobile."
-                        else "Activez le point d’accès du téléphone, connectez-y la TV et ouvrez APTV mobile. Saisissez ensuite ce code :",
+                        else "Activez le point d’accès du téléphone, connectez-y la TV et ouvrez APTV mobile. Saisissez ce code temporaire (renouvelé automatiquement toutes les 5 minutes) :",
                         color = Color.White, fontSize = 15.sp
                     )
                 }
