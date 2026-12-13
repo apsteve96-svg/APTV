@@ -121,7 +121,7 @@ object LocalTvPairingSession {
         if (active == null || active.isClosed || input == null || output == null) {
             throw IllegalStateException("Télévision APTV non connectée. Vérifiez le point d’accès.")
         }
-        try {
+        return try {
             output.println(payload.toString())
             val line = input.readLine() ?: throw IllegalStateException("La télévision a fermé la connexion.")
             JSONObject(line)
