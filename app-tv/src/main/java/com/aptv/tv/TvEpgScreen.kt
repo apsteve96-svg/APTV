@@ -274,7 +274,7 @@ fun TvEpgScreen(onPlay: (Uri) -> Unit) {
             item {
                 OutlinedTextField(
                     value = search, onValueChange = { search = it },
-                    modifier = Modifier.fillMaxWidth(), singleLine = true,
+                    modifier = Modifier.fillMaxWidth().tvFocusIntoView().focusable(), singleLine = true,
                     label = { Text("Rechercher une chaîne") }
                 )
             }
