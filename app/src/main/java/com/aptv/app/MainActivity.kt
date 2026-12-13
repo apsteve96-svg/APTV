@@ -50,6 +50,7 @@ import com.aptv.app.ui.LiveTvScreen
 import com.aptv.app.ui.AptvSettings
 import com.aptv.app.ui.AptvVideoSurface
 import com.aptv.app.ui.LocalTvRemoteScreen
+import com.aptv.app.ui.LocalTvPairingSession
 import com.aptv.app.browser.DetectedVideo
 import com.aptv.app.player.PlayerStatus
 import com.aptv.app.player.StreamDiagnosticsReader
@@ -155,6 +156,10 @@ private enum class AppPage {
 @Composable
 private fun APTVApp() {
     val context = LocalContext.current
+    DisposableEffect(context) {
+        LocalTvPairingSession.start()
+        onDispose { LocalTvPairingSession.stop() }
+    }
     val tvMode = remember(context) { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
     var language by remember { mutableStateOf(AppLanguageRepository.load(context)) }
 
