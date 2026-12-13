@@ -73,19 +73,21 @@ class MainActivity : ComponentActivity() {
             castMediaSession = session
             mediaManager.setSessionCompatToken(session.sessionToken)
             mediaManager.setMediaLoadCommandCallback(object : MediaLoadCommandCallback() {
-            override fun onLoad(
-                senderId: String?,
-                loadRequestData: MediaLoadRequestData
-            ): Task<MediaLoadRequestData> {
-                val mediaInfo = loadRequestData.mediaInfo
-                val rawUrl = mediaInfo?.contentUrl ?: mediaInfo?.contentId
-                if (rawUrl.isNullOrBlank()) {
-                    return Tasks.forException(IllegalArgumentException("Cast load request has no playable URL"))
+                override fun onLoad(
+                    senderId: String?,
+                    loadRequestData: MediaLoadRequestData
+                ): Task<MediaLoadRequestData> {
+                    val mediaInfo = loadRequestData.mediaInfo
+                    val rawUrl = mediaInfo?.contentUrl ?: mediaInfo?.contentId
+                    if (rawUrl.isNullOrBlank()) {
+                        return Tasks.forException(
+                            IllegalArgumentException("Cast load request has no playable URL")
+                        )
+                    }
+                    TvCastRuntime.requestLoad(Uri.parse(rawUrl))
+                    mediaManager.setDataFromLoad(loadRequestData)
+                    return Tasks.forResult(loadRequestData)
                 }
-                TvCastRuntime.requestLoad(Uri.parse(rawUrl))
-                mediaManager.setDataFromLoad(loadRequestData)
-                return Tasks.forResult(loadRequestData)
-            }
             })
         }
 
@@ -96,10 +98,9 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         if (TvCastRuntime.isInitialized) {
             runCatching {
-                CastReceiverContext.getInstance().start()
-                if (TvCastRuntime.isInitialized) {
-            runCatching { CastReceiverContext.getInstance().mediaManager.onNewIntent(intent) }
-        }
+                val receiverContext = CastReceiverContext.getInstance()
+                receiverContext.start()
+                receiverContext.mediaManager.onNewIntent(intent)
             }
         }
     }
@@ -107,17 +108,25 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        CastReceiverContext.getInstance().mediaManager.onNewIntent(intent)
+        if (TvCastRuntime.isInitialized) {
+            runCatching {
+                CastReceiverContext.getInstance().mediaManager.onNewIntent(intent)
+            }
+        }
     }
 
     override fun onStop() {
-        if (TvCastRuntime.isInitialized) runCatching { CastReceiverContext.getInstance().stop() }
+        if (TvCastRuntime.isInitialized) {
+            runCatching { CastReceiverContext.getInstance().stop() }
+        }
         super.onStop()
     }
 
     override fun onDestroy() {
         if (TvCastRuntime.isInitialized) {
-            runCatching { CastReceiverContext.getInstance().mediaManager.setSessionCompatToken(null) }
+            runCatching {
+                CastReceiverContext.getInstance().mediaManager.setSessionCompatToken(null)
+            }
         }
         castMediaSession?.isActive = false
         castMediaSession?.release()
