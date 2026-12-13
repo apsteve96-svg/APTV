@@ -50,6 +50,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
@@ -414,6 +415,34 @@ private fun VideoScreen(uri: Uri, isLive: Boolean, onPlayer: (ExoPlayer) -> Unit
                 playWhenReady = true
             }
     }
+    var retryAttempt by remember(exo) { mutableIntStateOf(0) }
+    var playbackError by remember(exo) { mutableStateOf<String?>(null) }
+    DisposableEffect(exo) {
+        val listener = object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                playbackError = error.message ?: "Erreur de lecture du flux."
+                retryAttempt += 1
+            }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY) {
+                    playbackError = null
+                    retryAttempt = 0
+                }
+            }
+        }
+        exo.addListener(listener)
+        onDispose { exo.removeListener(listener) }
+    }
+    LaunchedEffect(exo, retryAttempt) {
+        if (retryAttempt in 1..3) {
+            val waitMs = when (retryAttempt) { 1 -> 2000L; 2 -> 5000L; else -> 10000L }
+            delay(waitMs)
+            if (exo.playbackState == Player.STATE_IDLE) {
+                exo.prepare()
+                exo.playWhenReady = true
+            }
+        }
+    }
     var showDiagnostics by remember(exo) { mutableStateOf(false) }
     var diagnosticTick by remember(exo) { mutableIntStateOf(0) }
     LaunchedEffect(exo) { while (true) { diagnosticTick++; delay(1000) } }
@@ -457,6 +486,29 @@ private fun VideoScreen(uri: Uri, isLive: Boolean, onPlayer: (ExoPlayer) -> Unit
             }) { Text("SOUS-TITRES") }
             TextButton(onClick = { showDiagnostics = true }) { Text("DIAGNOSTICS") }
             TextButton(onClick = onSettings) { Text("PARAMÈTRES") }
+        }
+        if (playbackError != null) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    if (retryAttempt <= 3) "Problème de flux — nouvelle tentative $retryAttempt/3 : ${playbackError}"
+                    else "Lecture interrompue : ${playbackError}",
+                    color = Color(0xFFFFC078),
+                    modifier = Modifier.weight(1f),
+                    fontSize = 13.sp
+                )
+                if (retryAttempt > 3) {
+                    TextButton(onClick = {
+                        retryAttempt = 0
+                        playbackError = null
+                        exo.prepare()
+                        exo.playWhenReady = true
+                    }) { Text("RÉESSAYER") }
+                }
+            }
         }
         if (showDiagnostics) {
             Dialog(onDismissRequest = { showDiagnostics = false }) {
