@@ -220,8 +220,8 @@ fun TvLiveLibraryScreen(onPlay: (Uri) -> Unit) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text("MES PLAYLISTS PERSONNELLES (M3U / M3U8)", color = Color.White, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(customName, { customName = it }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Nom") })
-                        OutlinedTextField(customUrl, { customUrl = it }, modifier = Modifier.weight(2f), singleLine = true, label = { Text("URL de playlist") })
+                        OutlinedTextField(customName, { customName = it }, modifier = Modifier.weight(1f).tvFocusIntoView(), singleLine = true, label = { Text("Nom") })
+                        OutlinedTextField(customUrl, { customUrl = it }, modifier = Modifier.weight(2f).tvFocusIntoView(), singleLine = true, label = { Text("URL de playlist") })
                         Button(enabled = !loading && customUrl.startsWith("http"), onClick = {
                             val name = customName.ifBlank { "Ma playlist" }
                             playlists = (listOf(name to customUrl.trim()) + playlists.filterNot { it.second == customUrl.trim() }).take(40)
