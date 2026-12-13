@@ -308,7 +308,7 @@ private fun UrlScreen(title: String, hint: String, value: String, onValue: (Stri
         Spacer(Modifier.height(12.dp))
         Text(hint, color = Color.LightGray, fontSize = 18.sp)
         Spacer(Modifier.height(24.dp))
-        OutlinedTextField(value, onValue, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("URL") })
+        OutlinedTextField(value, onValue, modifier = Modifier.fillMaxWidth().tvFocusIntoView(), singleLine = true, label = { Text("URL") })
         Spacer(Modifier.height(18.dp))
         TvAction(action, onAction, Modifier.width(220.dp))
     }
@@ -495,7 +495,7 @@ private fun DownloadsScreen(
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(value, onValue, modifier = Modifier.weight(1f), singleLine = true,
+                OutlinedTextField(value, onValue, modifier = Modifier.weight(1f).tvFocusIntoView(), singleLine = true,
                     label = { Text("Adresse directe du fichier vidéo") })
                 TvAction("TÉLÉCHARGER", onDownload, Modifier.width(190.dp))
             }
@@ -529,9 +529,9 @@ private fun DownloadsScreen(
                         }
                         Spacer(Modifier.width(10.dp))
                         if (item.status == DownloadManager.STATUS_SUCCESSFUL && !item.localUri.isNullOrBlank()) {
-                            TextButton(onClick = { onPlay(Uri.parse(item.localUri)) }, modifier = Modifier.focusable()) { Text("LIRE") }
+                            TextButton(onClick = { onPlay(Uri.parse(item.localUri)) }, modifier = Modifier.tvFocusIntoView().focusable()) { Text("LIRE") }
                         }
-                        TextButton(onClick = { manager.remove(item.id) }, modifier = Modifier.focusable()) { Text("SUPPRIMER") }
+                        TextButton(onClick = { manager.remove(item.id) }, modifier = Modifier.tvFocusIntoView().focusable()) { Text("SUPPRIMER") }
                     }
                 }
             }
