@@ -62,7 +62,7 @@ internal object TvChannelStore {
 
     fun write(context: Context, key: String, list: List<TvChannel>) {
         val a = JSONArray()
-        list.take(500).forEach { a.put(JSONObject().put("name", it.name).put("url", it.url).put("group", it.group).put("tvgId", it.tvgId)) }
+        list.take(10000).forEach { a.put(JSONObject().put("name", it.name).put("url", it.url).put("group", it.group).put("tvgId", it.tvgId)) }
         prefs(context).edit().putString(key, a.toString()).apply()
     }
 
@@ -134,7 +134,7 @@ private suspend fun fetchTvPlaylist(address: String): List<TvChannel> = withCont
 fun TvLiveLibraryScreen(onPlay: (Uri) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var channels by remember { mutableStateOf(emptyList<TvChannel>()) }
+    var channels by remember { mutableStateOf(TvChannelStore.read(context, "all_channels")) }
     var favorites by remember { mutableStateOf(TvChannelStore.read(context, "favorites")) }
     var recent by remember { mutableStateOf(TvChannelStore.read(context, "recent")) }
     var playlists by remember { mutableStateOf(TvChannelStore.readPlaylists(context)) }
