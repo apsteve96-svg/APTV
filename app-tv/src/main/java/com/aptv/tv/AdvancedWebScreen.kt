@@ -234,10 +234,10 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
             OutlinedButton(onClick = { webView?.scrollTo(0, 0) }, modifier = Modifier.tvFocusIntoView().focusable()) {
                 Text("HAUT")
             }
-            OutlinedButton(onClick = { webView?.smoothScrollBy(0, -520) }, modifier = Modifier.tvFocusIntoView().focusable()) {
+            OutlinedButton(onClick = { webView?.scrollBy(0, -520) }, modifier = Modifier.tvFocusIntoView().focusable()) {
                 Text("▲")
             }
-            OutlinedButton(onClick = { webView?.smoothScrollBy(0, 520) }, modifier = Modifier.tvFocusIntoView().focusable()) {
+            OutlinedButton(onClick = { webView?.scrollBy(0, 520) }, modifier = Modifier.tvFocusIntoView().focusable()) {
                 Text("▼")
             }
             OutlinedButton(onClick = { webView?.scrollTo(0, Int.MAX_VALUE) }, modifier = Modifier.tvFocusIntoView().focusable()) {
