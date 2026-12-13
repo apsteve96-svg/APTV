@@ -243,7 +243,7 @@ fun TvEpgScreen(onPlay: (Uri) -> Unit) {
                     Text("Programme en cours · ensuite · horaires locaux", color = Color.LightGray, fontSize = 14.sp)
                 }
                 if (loading) CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
-                else TextButton(onClick = { refreshGuide() }, modifier = Modifier.focusable()) { Text("↻ ACTUALISER") }
+                else TextButton(onClick = { refreshGuide() }, modifier = Modifier.tvFocusIntoView().focusable()) { Text("↻ ACTUALISER") }
             }
         }
         item {
@@ -255,10 +255,10 @@ fun TvEpgScreen(onPlay: (Uri) -> Unit) {
         }
         item {
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(onClick = { guideUrl = DEFAULT_EPG_URL }, label = { Text("Guide communautaire") }, modifier = Modifier.focusable())
-                AssistChip(onClick = { guideUrl = "https://epg.kanya.io/ke/guide.xml" }, label = { Text("Kenya") }, modifier = Modifier.focusable())
-                AssistChip(onClick = { guideUrl = "https://epg.kanya.io/us/guide.xml" }, label = { Text("États-Unis") }, modifier = Modifier.focusable())
-                Button(onClick = { refreshGuide() }, enabled = !loading && guideUrl.startsWith("http"), modifier = Modifier.focusable()) { Text("CHARGER LE GUIDE") }
+                AssistChip(onClick = { guideUrl = DEFAULT_EPG_URL }, label = { Text("Guide communautaire") }, modifier = Modifier.tvFocusIntoView().focusable())
+                AssistChip(onClick = { guideUrl = "https://epg.kanya.io/ke/guide.xml" }, label = { Text("Kenya") }, modifier = Modifier.tvFocusIntoView().focusable())
+                AssistChip(onClick = { guideUrl = "https://epg.kanya.io/us/guide.xml" }, label = { Text("États-Unis") }, modifier = Modifier.tvFocusIntoView().focusable())
+                Button(onClick = { refreshGuide() }, enabled = !loading && guideUrl.startsWith("http"), modifier = Modifier.tvFocusIntoView().focusable()) { Text("CHARGER LE GUIDE") }
             }
         }
         item {
@@ -291,7 +291,7 @@ fun TvEpgScreen(onPlay: (Uri) -> Unit) {
                     val next = schedule.firstOrNull { it.start > now }
                     val isSelected = selectedChannel == channel.url
                     Card(
-                        modifier = Modifier.fillMaxWidth().focusable(),
+                        modifier = Modifier.fillMaxWidth().tvFocusIntoView().focusable(),
                         colors = CardDefaults.cardColors(containerColor = if (isSelected) Color(0xFF203A3A) else Color(0xFF151E2D)),
                         shape = RoundedCornerShape(12.dp),
                         onClick = { selectedChannel = if (isSelected) "" else channel.url }
@@ -302,7 +302,7 @@ fun TvEpgScreen(onPlay: (Uri) -> Unit) {
                                     Text(channel.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
                                     Text(channel.group, color = Color.LightGray, fontSize = 11.sp)
                                 }
-                                TextButton(onClick = { onPlay(Uri.parse(channel.url)) }, modifier = Modifier.focusable()) { Text("REGARDER") }
+                                TextButton(onClick = { onPlay(Uri.parse(channel.url)) }, modifier = Modifier.tvFocusIntoView().focusable()) { Text("REGARDER") }
                             }
                             if (current != null) {
                                 Text("EN COURS · ${formatEpgTime(current.start)}–${formatEpgTime(current.stop)}", color = Color(0xFF42D6A4), fontSize = 11.sp, fontWeight = FontWeight.Bold)
