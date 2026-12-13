@@ -1,12 +1,12 @@
-name: APTV Android Build
+name: APTV Android and Android TV Builds
 
 concurrency:
-  group: aptv-android-build-${{ github.ref }}
+  group: aptv-build-${{ github.ref }}
   cancel-in-progress: true
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/android-tv-edition]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -14,53 +14,31 @@ on:
 jobs:
   build:
     runs-on: ubuntu-24.04
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.6.0'
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
+      - uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools'
-
       - name: Install Android SDK components
-        run: |
-          sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
-
-      - name: Prepare signing key
-        env:
-          APTV_KEYSTORE_B64: ${{ secrets.APTV_KEYSTORE_B64 }}
-        run: |
-          if [ -n "$APTV_KEYSTORE_B64" ]; then
-            printf '%s' "$APTV_KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/aptv.keystore"
-            echo "APTV_KEYSTORE_PATH=$RUNNER_TEMP/aptv.keystore" >> "$GITHUB_ENV"
-            echo "Keystore de signature configuré."
-          else
-            echo "Aucun keystore fourni : signature debug Android standard."
-          fi
-
-      - name: Build APK
-        env:
-          APTV_KS_PASS: ${{ secrets.APTV_KS_PASS }}
+        run: sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
+      - name: Build phone APK (regression guard)
         run: gradle --no-daemon :app:assembleDebug
-
-      - name: Upload APK
+      - name: Build Android TV APK
+        run: gradle --no-daemon :app-tv:assembleDebug
+      - name: Upload phone APK
         uses: actions/upload-artifact@v4
         with:
-          name: APTV-debug
+          name: APTV-phone-debug
           path: app/build/outputs/apk/debug/app-debug.apk
-
-# Rebuild trigger: clean APTV APK compilation request 2026-12-12-2.
-
+      - name: Upload Android TV APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: APTV-Ultimate-TV-debug
+          path: app-tv/build/outputs/apk/debug/app-tv-debug.apk
