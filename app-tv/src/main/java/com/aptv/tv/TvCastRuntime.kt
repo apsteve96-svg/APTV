@@ -6,7 +6,6 @@ import android.os.Looper
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import android.support.v4.media.MediaMetadataCompat
-import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 
@@ -15,6 +14,16 @@ import androidx.media3.exoplayer.ExoPlayer
  * The UI and player implementation remain owned by MainActivity/VideoScreen.
  */
 object TvCastRuntime {
+    @Volatile var isInitialized: Boolean = false
+        private set
+
+    fun initialize(context: android.content.Context) {
+        isInitialized = runCatching {
+            com.google.android.gms.cast.tv.CastReceiverContext.initInstance(context.applicationContext)
+            true
+        }.getOrDefault(false)
+    }
+
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var currentPlayer: ExoPlayer? = null
     @Volatile var onLoadRequested: ((Uri) -> Unit)? = null
