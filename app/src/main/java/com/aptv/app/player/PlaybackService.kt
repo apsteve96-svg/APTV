@@ -5,15 +5,19 @@ import androidx.media3.common.C
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.cast.CastPlayer
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.aptv.app.settings.PlaybackProfile
 import com.aptv.app.settings.SettingsRepository
 import androidx.media3.common.Player
 
+@OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
 
     private lateinit var exoPlayer: ExoPlayer
+    private var castPlayer: CastPlayer? = null
     private var mediaSession: MediaSession? = null
 
     override fun onCreate() {
@@ -48,7 +52,20 @@ class PlaybackService : MediaSessionService() {
                 DiagnosticsExport.recordThrowable(this@PlaybackService, "Media3 onPlayerError: ${error.errorCodeName}", error)
             }
         })
-        mediaSession = MediaSession.Builder(this, exoPlayer).build()
+        // Keep local playback as the safe fallback when Cast services are unavailable.
+        val sessionPlayer: Player = if (com.aptv.app.CastRuntime.isInitialized) {
+            runCatching {
+                CastPlayer.Builder(this)
+                    .setLocalPlayer(exoPlayer)
+                    .build()
+                    .also { castPlayer = it }
+            }.onFailure {
+                DiagnosticsExport.recordThrowable(this, "Initialisation CastPlayer", it)
+            }.getOrDefault(exoPlayer)
+        } else {
+            exoPlayer
+        }
+        mediaSession = MediaSession.Builder(this, sessionPlayer).build()
     }
 
     override fun onGetSession(
@@ -58,7 +75,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onTaskRemoved(rootIntent: android.content.Intent?) {
-        if (!exoPlayer.isPlaying) {
+        if (!exoPlayer.isPlaying && castPlayer?.isPlaying != true) {
             stopSelf()
         }
     }
@@ -67,7 +84,10 @@ class PlaybackService : MediaSessionService() {
         mediaSession?.release()
         mediaSession = null
 
-        if (::exoPlayer.isInitialized) {
+        if (castPlayer != null) {
+            castPlayer?.release()
+            castPlayer = null
+        } else if (::exoPlayer.isInitialized) {
             exoPlayer.release()
         }
 
