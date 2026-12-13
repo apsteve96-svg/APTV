@@ -49,6 +49,7 @@ import com.aptv.app.ui.AptvHome
 import com.aptv.app.ui.LiveTvScreen
 import com.aptv.app.ui.AptvSettings
 import com.aptv.app.ui.AptvVideoSurface
+import com.aptv.app.ui.LocalTvRemoteScreen
 import com.aptv.app.browser.DetectedVideo
 import com.aptv.app.player.PlayerStatus
 import com.aptv.app.player.StreamDiagnosticsReader
@@ -148,7 +149,7 @@ class MainActivity : FragmentActivity() {
 }
 
 private enum class AppPage {
-    HOME, BROWSER, PLAYER, LIVE_TV, SETTINGS
+    HOME, BROWSER, PLAYER, LIVE_TV, TV_REMOTE, SETTINGS
 }
 
 @Composable
@@ -254,13 +255,14 @@ private fun APTVApp() {
         topBar = {
             if (!pipMode) {
                 AptvTopBar(
-                    items = listOf("home", "browser", "player", "live_tv", "settings").map { tr(language, it) },
+                    items = listOf(tr(language, "home"), tr(language, "browser"), tr(language, "player"), tr(language, "live_tv"), "TV", tr(language, "settings")),
                     selected = when (page) {
                         AppPage.HOME -> 0
                         AppPage.BROWSER -> 1
                         AppPage.PLAYER -> 2
                         AppPage.LIVE_TV -> 3
-                        AppPage.SETTINGS -> 4
+                        AppPage.TV_REMOTE -> 4
+                        AppPage.SETTINGS -> 5
                     },
                     tvMode = tvMode,
                     onSelect = { index ->
@@ -269,6 +271,7 @@ private fun APTVApp() {
                             1 -> AppPage.BROWSER
                             2 -> AppPage.PLAYER
                             3 -> AppPage.LIVE_TV
+                            4 -> AppPage.TV_REMOTE
                             else -> AppPage.SETTINGS
                         }
                     }
@@ -329,6 +332,10 @@ private fun APTVApp() {
                 )
 
                 AppPage.LIVE_TV -> LiveTvScreen(controller = mediaController, tvMode = tvMode, language = language)
+
+                AppPage.TV_REMOTE -> LocalTvRemoteScreen(
+                    initialUrl = mediaController?.currentMediaItem?.localConfiguration?.uri?.toString().orEmpty()
+                )
 
                 AppPage.SETTINGS -> AptvSettings(language = language, onLanguageChange = { selected ->
                     AppLanguageRepository.save(context, selected)
