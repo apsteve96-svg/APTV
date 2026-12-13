@@ -87,6 +87,7 @@ fun AptvHome(
     onOpenPlayer: () -> Unit,
     onPlayVideo: (DetectedVideo) -> Unit,
     onOpenLiveTv: () -> Unit,
+    onOpenTvRemote: () -> Unit,
     tvMode: Boolean = false
 ) {
     val context = LocalContext.current
@@ -151,7 +152,8 @@ fun AptvHome(
                 Triple(tr(language, "live_tv").uppercase(), tr(language, "channels_guide"), onOpenLiveTv),
                 Triple(tr(language, "free_films").uppercase(), "Plex · Filmzie · Archive", { onOpenUrl(FREE_STREAMING_SITES.first().url) }),
                 Triple(tr(language, "browser").uppercase(), tr(language, "explore_web"), onResumeBrowser),
-                Triple(tr(language, "player").uppercase(), tr(language, "play_video"), onOpenPlayer)
+                Triple(tr(language, "player").uppercase(), tr(language, "play_video"), onOpenPlayer),
+                Triple("TV", "Associer et contrôler APTV TV", onOpenTvRemote)
             )
             quickActions.forEach { (title, subtitle, action) ->
                 FocusCard(
