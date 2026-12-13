@@ -227,6 +227,24 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
             }
         }
 
+        // Contrôles de défilement explicites : certains sites ont des zones imbriquées
+        // qui ne répondent pas correctement aux flèches d'une télécommande TV.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("DÉFILEMENT PAGE", color = Color.LightGray, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            OutlinedButton(onClick = { webView?.scrollTo(0, 0) }, modifier = Modifier.tvFocusIntoView().focusable()) {
+                Text("HAUT")
+            }
+            OutlinedButton(onClick = { webView?.smoothScrollBy(0, -520) }, modifier = Modifier.tvFocusIntoView().focusable()) {
+                Text("▲")
+            }
+            OutlinedButton(onClick = { webView?.smoothScrollBy(0, 520) }, modifier = Modifier.tvFocusIntoView().focusable()) {
+                Text("▼")
+            }
+            OutlinedButton(onClick = { webView?.scrollTo(0, Int.MAX_VALUE) }, modifier = Modifier.tvFocusIntoView().focusable()) {
+                Text("BAS")
+            }
+        }
+
         if (progress in 1..99) {
             LinearProgressIndicator(
                 progress = { progress / 100f },
