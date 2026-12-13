@@ -63,6 +63,12 @@ private enum class TvPage { HOME, LIVE, LIBRARY, EPG, WEB, PLAYER, DOWNLOADS, SE
 @Composable
 private fun AptvTvApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
+    DisposableEffect(context) {
+        TvLocalPairingServer.start(context)
+        onDispose { TvLocalPairingServer.stop() }
+    }
+    val pairingCode = TvLocalPairingServer.pairingCode
+    val isPaired = TvLocalPairingServer.isPaired
     var page by remember { mutableStateOf(TvPage.HOME) }
     var player by remember { mutableStateOf<ExoPlayer?>(null) }
     val pageHistory = remember { mutableStateListOf(TvPage.HOME) }
@@ -97,13 +103,28 @@ private fun AptvTvApp() {
         goBack()
     }
 
+    SideEffect {
+        TvLocalPairingServer.commandHandler = { action, url ->
+            when (action) {
+                "play" -> if (!url.isNullOrBlank()) {
+                    playerUri = Uri.parse(url)
+                    navigate(TvPage.PLAYER)
+                }
+                "pause" -> player?.pause()
+                "resume" -> player?.play()
+                "stop" -> player?.stop()
+            }
+        }
+    }
+
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Color(0xFF42D6A4), background = Color(0xFF090E18),
         surface = Color(0xFF151E2D), onBackground = Color.White, onSurface = Color.White
     )) {
         Surface(Modifier.fillMaxSize(), color = Color(0xFF090E18)) {
             when (page) {
-                TvPage.HOME -> HomeScreen(notice, { navigate(TvPage.LIVE) }, { navigate(TvPage.WEB) },
+                TvPage.HOME -> HomeScreen(notice, pairingCode, isPaired, { TvLocalPairingServer.resetPairing() },
+                    { navigate(TvPage.LIVE) }, { navigate(TvPage.WEB) },
                     { picker.launch(arrayOf("video/*")) }, { mediaUrl = it; playerUri = Uri.parse(it); navigate(TvPage.PLAYER) },
                     { navigate(TvPage.DOWNLOADS) }, { navigate(TvPage.LIBRARY) }, { navigate(TvPage.EPG) }, { navigate(TvPage.SETTINGS) })
                 TvPage.LIVE -> UrlScreen("TV EN DIRECT", "Adresse d'un flux vidéo (HLS, MP4, etc.)",
@@ -152,7 +173,8 @@ private fun AptvTvApp() {
 }
 
 @Composable
-private fun HomeScreen(notice: String, onLive: () -> Unit, onWeb: () -> Unit, onPlayer: () -> Unit,
+private fun HomeScreen(notice: String, pairingCode: String, isPaired: Boolean, onResetPairing: () -> Unit,
+    onLive: () -> Unit, onWeb: () -> Unit, onPlayer: () -> Unit,
     onUrl: (String) -> Unit, onDownloads: () -> Unit, onLibrary: () -> Unit, onEpg: () -> Unit, onSettings: () -> Unit) {
     var url by remember { mutableStateOf("") }
     val scrollState = rememberScrollState()
@@ -170,6 +192,36 @@ private fun HomeScreen(notice: String, onLive: () -> Unit, onWeb: () -> Unit, on
             Text("APTV  /  ULTIMATE TV", color = Color(0xFF42D6A4), fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text("Votre espace vidéo", color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold)
             Text("Tout votre divertissement, au même endroit.", color = Color(0xFFB8C5D8), fontSize = 18.sp)
+        }
+
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFF112B32),
+            shape = RoundedCornerShape(18.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF42D6A4))
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(22.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("ASSOCIER UN TÉLÉPHONE", color = Color(0xFF42D6A4), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        if (isPaired) "Téléphone associé — prêt à recevoir les commandes."
+                        else "Connectez votre téléphone au même point d’accès Wi-Fi, ouvrez APTV puis saisissez ce code :",
+                        color = Color.White, fontSize = 15.sp
+                    )
+                }
+                Text(
+                    if (isPaired) "CONNECTÉ" else pairingCode,
+                    color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black,
+                    letterSpacing = 5.sp
+                )
+                TextButton(onClick = onResetPairing) {
+                    Text(if (isPaired) "NOUVEAU CODE" else "RENOUVELER", color = Color(0xFF42D6A4))
+                }
+            }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
