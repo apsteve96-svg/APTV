@@ -63,15 +63,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.decorView.keepScreenOn = true
 
-        val receiverContext = CastReceiverContext.getInstance()
-        val mediaManager = receiverContext.mediaManager
-        val session = MediaSessionCompat(this, "APTV-TV")
-        session.isActive = true
-        TvCastRuntime.bindSession(session)
-        TvCastRuntime.setSession(session)
-        castMediaSession = session
-        mediaManager.setSessionCompatToken(session.sessionToken)
-        mediaManager.setMediaLoadCommandCallback(object : MediaLoadCommandCallback() {
+        if (TvCastRuntime.isInitialized) {
+            val receiverContext = CastReceiverContext.getInstance()
+            val mediaManager = receiverContext.mediaManager
+            val session = MediaSessionCompat(this, "APTV-TV")
+            session.isActive = true
+            TvCastRuntime.bindSession(session)
+            TvCastRuntime.setSession(session)
+            castMediaSession = session
+            mediaManager.setSessionCompatToken(session.sessionToken)
+            mediaManager.setMediaLoadCommandCallback(object : MediaLoadCommandCallback() {
             override fun onLoad(
                 senderId: String?,
                 loadRequestData: MediaLoadRequestData
@@ -85,15 +86,22 @@ class MainActivity : ComponentActivity() {
                 mediaManager.setDataFromLoad(loadRequestData)
                 return Tasks.forResult(loadRequestData)
             }
-        })
+            })
+        }
 
         setContent { AptvTvApp() }
     }
 
     override fun onStart() {
         super.onStart()
-        CastReceiverContext.getInstance().start()
-        CastReceiverContext.getInstance().mediaManager.onNewIntent(intent)
+        if (TvCastRuntime.isInitialized) {
+            runCatching {
+                CastReceiverContext.getInstance().start()
+                if (TvCastRuntime.isInitialized) {
+            runCatching { CastReceiverContext.getInstance().mediaManager.onNewIntent(intent) }
+        }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -103,12 +111,14 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        CastReceiverContext.getInstance().stop()
+        if (TvCastRuntime.isInitialized) runCatching { CastReceiverContext.getInstance().stop() }
         super.onStop()
     }
 
     override fun onDestroy() {
-        CastReceiverContext.getInstance().mediaManager.setSessionCompatToken(null)
+        if (TvCastRuntime.isInitialized) {
+            runCatching { CastReceiverContext.getInstance().mediaManager.setSessionCompatToken(null) }
+        }
         castMediaSession?.isActive = false
         castMediaSession?.release()
         castMediaSession = null
