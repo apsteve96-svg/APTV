@@ -302,7 +302,11 @@ fun TvEpgScreen(onPlay: (Uri) -> Unit) {
                                     Text(channel.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
                                     Text(channel.group, color = Color.LightGray, fontSize = 11.sp)
                                 }
-                                TextButton(onClick = { onPlay(Uri.parse(channel.url)) }, modifier = Modifier.tvFocusIntoView().focusable()) { Text("REGARDER") }
+                                TextButton(onClick = {
+                                    val recent = TvChannelStore.read(context, "recent")
+                                    TvChannelStore.write(context, "recent", listOf(channel) + recent.filterNot { it.url == channel.url })
+                                    onPlay(Uri.parse(channel.url))
+                                }, modifier = Modifier.tvFocusIntoView().focusable()) { Text("REGARDER") }
                             }
                             if (current != null) {
                                 Text("EN COURS · ${formatEpgTime(current.start)}–${formatEpgTime(current.stop)}", color = Color(0xFF42D6A4), fontSize = 11.sp, fontWeight = FontWeight.Bold)
