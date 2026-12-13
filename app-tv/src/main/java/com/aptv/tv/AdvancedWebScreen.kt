@@ -187,7 +187,7 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
             OutlinedTextField(
                 value = address,
                 onValueChange = { address = it },
-                modifier = Modifier.weight(1f).heightIn(min = 54.dp),
+                modifier = Modifier.weight(1f).heightIn(min = 54.dp).tvFocusIntoView(),
                 singleLine = true,
                 label = { Text("Adresse web ou recherche") },
                 textStyle = LocalTextStyle.current.copy(fontSize = 15.sp)
