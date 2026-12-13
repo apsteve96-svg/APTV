@@ -21,6 +21,8 @@
         android:name=".APTVApplication"
         android:allowBackup="true"
         android:label="APTV Ultimate"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:banner="@drawable/aptv_banner"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="true"
