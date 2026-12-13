@@ -35,6 +35,8 @@ object TvLocalPairingClient {
     @Volatile private var socket: Socket? = null
     @Volatile private var sessionToken: String? = null
     @Volatile private var codeCreatedAt = 0L
+    @Volatile private var failedAttempts = 0
+    @Volatile private var blockedUntil = 0L
 
     var pairingCode by mutableStateOf(newCode())
         private set
@@ -82,9 +84,15 @@ object TvLocalPairingClient {
                         val action = request.optString("action")
                         if (action == "pair") {
                             val now = SystemClock.elapsedRealtime()
-                            if (now - codeCreatedAt > CODE_TTL_MS || request.optString("code") != pairingCode) {
-                                writer.println(JSONObject().put("ok", false).put("error", "Code invalide ou expiré"))
+                            if (now < blockedUntil || now - codeCreatedAt > CODE_TTL_MS || request.optString("code") != pairingCode) {
+                                failedAttempts++
+                                if (failedAttempts >= 5) {
+                                    blockedUntil = now + 60_000L
+                                    failedAttempts = 0
+                                }
+                                writer.println(JSONObject().put("ok", false).put("error", "Code invalide, expiré ou temporairement bloqué"))
                             } else {
+                                failedAttempts = 0
                                 val token = UUID.randomUUID().toString()
                                 sessionToken = token
                                 isPaired = true
@@ -130,6 +138,8 @@ object TvLocalPairingClient {
         isPaired = false
         pairingCode = newCode()
         codeCreatedAt = SystemClock.elapsedRealtime()
+        failedAttempts = 0
+        blockedUntil = 0L
         try { socket?.close() } catch (_: Exception) { }
     }
 
