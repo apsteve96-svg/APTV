@@ -25,6 +25,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -80,7 +82,16 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var status by remember { mutableStateOf("Navigateur prêt") }
     var detectedVideos by remember { mutableStateOf(emptyList<BrowserVideo>()) }
+    var focusDetectedVideos by remember { mutableStateOf(false) }
+    val firstDetectedVideoFocus = remember { FocusRequester() }
     val latestWebView by rememberUpdatedState(webView)
+
+    LaunchedEffect(focusDetectedVideos, detectedVideos) {
+        if (focusDetectedVideos && detectedVideos.isNotEmpty()) {
+            firstDetectedVideoFocus.requestFocus()
+            focusDetectedVideos = false
+        }
+    }
 
     // Scan borné et moins fréquent : préserve la fluidité du WebView pendant le défilement.
     LaunchedEffect(webView) {
@@ -197,6 +208,12 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
             }, enabled = canGoForward, modifier = Modifier.focusable()) { Text("▶") }
             OutlinedButton(onClick = { webView?.reload() }, modifier = Modifier.focusable()) { Text("ACTUALISER") }
             OutlinedButton(onClick = { navigate(WEB_HOME) }, modifier = Modifier.focusable()) { Text("ACCUEIL") }
+            if (detectedVideos.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = { focusDetectedVideos = true },
+                    modifier = Modifier.focusable()
+                ) { Text("FLUX (" + detectedVideos.size + ")") }
+            }
             OutlinedButton(onClick = {
                 val current = webView?.url ?: address
                 if (current.isNotBlank()) {
@@ -240,10 +257,13 @@ fun WebScreen(onPlayDetected: (Uri) -> Unit) {
                     ) {
                         items(detectedVideos, key = { it.url }) { video ->
                             val host = runCatching { Uri.parse(video.url).host.orEmpty() }.getOrDefault("")
+                            val focusModifier = if (video.url == detectedVideos.firstOrNull()?.url) {
+                                Modifier.focusRequester(firstDetectedVideoFocus)
+                            } else Modifier
                             Button(
                                 onClick = { onPlayDetected(Uri.parse(video.url)) },
                                 modifier = Modifier.widthIn(min = 220.dp, max = 330.dp).heightIn(min = 58.dp)
-                                    .focusable()
+                                    .then(focusModifier).focusable()
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text("▶  " + video.title.ifBlank { "Flux vidéo" }, maxLines = 1)
