@@ -40,6 +40,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.media3.cast.MediaRouteButton
+import androidx.media3.common.util.UnstableApi
+import com.aptv.app.CastRuntime
 
 object AptvColors {
     val Background = Color(0xFF070B16)
@@ -73,6 +76,7 @@ fun AptvLogo(modifier: Modifier = Modifier, logoSize: Dp = 36.dp) {
     }
 }
 
+@OptIn(UnstableApi::class)
 @Composable
 fun AptvTopBar(
     items: List<String>,
@@ -122,6 +126,10 @@ fun AptvTopBar(
                     focusRequester = if (tvMode && index == 0) initialFocusRequester else null
                 )
             }
+        }
+        if (!tvMode && CastRuntime.isInitialized) {
+            Spacer(Modifier.width(8.dp))
+            MediaRouteButton(modifier = Modifier.size(40.dp))
         }
     }
 }
