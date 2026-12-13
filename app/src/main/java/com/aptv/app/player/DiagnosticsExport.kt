@@ -13,6 +13,7 @@ object DiagnosticsExport {
     private const val PREFS = "aptv_crash_diagnostics"
     private const val LAST_ERROR = "last_error"
     private const val LAST_CRASH = "last_crash"
+    private const val LAST_CAST_EVENT = "last_cast_event"
     @Volatile private var appContext: Context? = null
     private var loadStartedAt = 0L
     private var readyAt = 0L
@@ -22,6 +23,12 @@ object DiagnosticsExport {
     fun markLoad() { loadStartedAt = SystemClock.elapsedRealtime(); readyAt = 0L }
     fun markReady() {
         if (loadStartedAt > 0L && readyAt == 0L) readyAt = SystemClock.elapsedRealtime()
+    }
+
+    fun recordCastEvent(context: Context, event: String) {
+        initialize(context)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(LAST_CAST_EVENT, "${System.currentTimeMillis()}: $event".take(2000)).commit()
     }
 
     fun recordThrowable(context: Context, source: String, throwable: Throwable) {
@@ -87,6 +94,7 @@ object DiagnosticsExport {
             appendLine("Tampon : " + d.bufferPercent + " %")
             appendLine("Position : " + d.positionSeconds + " s / " + d.durationSeconds + " s")
             appendLine("Profil : $profile")
+            appendLine("Dernier evenement Cast : " + (saved?.getString(LAST_CAST_EVENT, null) ?: "Aucun evenement Cast capture."))
             appendLine("Demarrage mesure : $startup")
             if (errorName != null || error != null) appendLine("Erreur lecteur : ${errorName ?: ""} ${error ?: ""}")
             appendLine("Appareil : ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
