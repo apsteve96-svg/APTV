@@ -106,7 +106,6 @@ private suspend fun importXmlTv(context: Context, address: String, displayName: 
             setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
             setInput(bounded, null)
         }
-        val dao = TvEpgRepository.dao(context)
         val batch = ArrayList<TvEpgRepository.ProgramRow>(500)
         var event = parser.eventType
         var processed = 0
@@ -133,7 +132,7 @@ private suspend fun importXmlTv(context: Context, address: String, displayName: 
                         description.take(3000), start, stop)
                     processed++
                     if (batch.size >= 500) {
-                        dao.insertPrograms(batch.toList())
+                        TvEpgRepository.insertPrograms(context, batch.toList())
                         inserted += batch.size
                         batch.clear()
                     }
@@ -143,7 +142,7 @@ private suspend fun importXmlTv(context: Context, address: String, displayName: 
             event = parser.next()
         }
         if (batch.isNotEmpty()) {
-            dao.insertPrograms(batch.toList())
+            TvEpgRepository.insertPrograms(context, batch.toList())
             inserted += batch.size
             batch.clear()
         }
@@ -184,7 +183,7 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>) {
     fun reloadPrograms() {
         scope.launch {
             val ids = channels.flatMap { channel ->
-                listOf(channel.tvgId, channel.name.normalizedEpgName())
+                listOf(channel.tvgId, channel.name, channel.name.normalizedEpgName())
             }.filter { it.isNotBlank() }.distinct()
             val lowerBound = if (showAll) 0L else now - 6 * 60 * 60 * 1000L
             val upperBound = if (showAll) Long.MAX_VALUE else now + 7L * 24 * 60 * 60 * 1000
@@ -195,7 +194,7 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>) {
             val byName = channels.associateBy { it.name.normalizedEpgName() }
             programs = rows.mapNotNull { row ->
                 val channel = byId[row.channelId.lowercase(Locale.ROOT)] ?: byName[row.channelId.normalizedEpgName()]
-                if (channel == null || (selectedChannel != "Toutes" && channel.url != selectedChannel)) null
+                if (channel == null || (selectedChannel != "Toutes" && !channel.name.contains(selectedChannel, ignoreCase = true))) null
                 else TvProgram(row.channelId, row.title, row.description, row.start, row.stop, row.sourceUrl, row.importId)
                     .let { it.copy(channelId = channel.name) }
             }.distinctBy { "${it.channelId}|${it.start}|${it.title}" }.sortedBy { it.start }
