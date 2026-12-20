@@ -931,7 +931,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     }
                 }
             }
-            if (visibleChannels.isEmpty()) {
+            if (filteredChannels.isEmpty()) {
                 Text(
                     when (libraryTab) {
                         "Favoris" -> "Aucun favori pour le moment. Ouvrez Toutes et appuyez sur ☆ sur une chaîne."
