@@ -103,9 +103,12 @@ internal object TvCatalogueRepository {
     fun read(context: Context, key: String): List<LiveChannel> = runBlocking {
         withContext(Dispatchers.IO) {
             val dao = TvDatabase.get(context).channels()
-            if (dao.count(key) == 0) {
+            val preferences = context.getSharedPreferences("aptv_live_tv", Context.MODE_PRIVATE)
+            val marker = "room_migrated_$key"
+            if (!preferences.getBoolean(marker, false)) {
                 val legacy = readLegacy(context, key)
-                if (legacy.isNotEmpty()) dao.replaceLibrary(key, legacy.map { TvChannelEntity.from(key, it) })
+                dao.replaceLibrary(key, legacy.map { TvChannelEntity.from(key, it) })
+                preferences.edit().putBoolean(marker, true).commit()
             }
             dao.getAll(key).map { it.toChannel() }
         }
@@ -116,11 +119,11 @@ internal object TvCatalogueRepository {
         synchronized(lock) {
             runBlocking {
                 withContext(Dispatchers.IO) {
-                    TvDatabase.get(context).withTransaction {
-                        TvDatabase.get(context).channels().replaceLibrary(
-                            key, channels.distinctBy { it.url }.map { TvChannelEntity.from(key, it) }
-                        )
-                    }
+                    TvDatabase.get(context).channels().replaceLibrary(
+                        key, channels.distinctBy { it.url }.map { TvChannelEntity.from(key, it) }
+                    )
+                    context.getSharedPreferences("aptv_live_tv", Context.MODE_PRIVATE)
+                        .edit().putBoolean("room_migrated_$key", true).commit()
                 }
             }
         }
@@ -146,7 +149,10 @@ internal object TvCatalogueRepository {
                 }
                 libraries.put(key, array)
             }
-            root.put("libraries", libraries).toString()
+            root.put("libraries", libraries)
+            val prefs = context.getSharedPreferences("aptv_live_tv", Context.MODE_PRIVATE)
+            root.put("playlists", prefs.getString("library_playlists", "[]"))
+            root.toString()
         }
     }
 
