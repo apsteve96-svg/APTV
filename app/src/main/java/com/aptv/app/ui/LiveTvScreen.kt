@@ -78,10 +78,16 @@ private object LiveTvStore {
         }.apply()
     }
 
+    // Keep channel libraries in app-private files instead of SharedPreferences.
+    // Large world catalogues can otherwise inflate the preferences XML and cause
+    // slow startup or memory pressure when the TV screen is reopened.
     fun readChannels(context: Context, key: String): List<LiveChannel> {
-        val raw = get(context, key)
+        val file = java.io.File(context.filesDir, "$key.json")
+        val raw = runCatching {
+            if (file.isFile) file.readText(Charsets.UTF_8) else get(context, key)
+        }.getOrDefault("")
         if (raw.isBlank()) return emptyList()
-        return runCatching {
+        val parsed = runCatching {
             val array = JSONArray(raw)
             (0 until array.length()).mapNotNull { index ->
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
@@ -90,6 +96,13 @@ private object LiveTvStore {
                 LiveChannel(item.optString("name", "Chaîne"), url, item.optString("group", "Chaînes"), item.optString("tvgId"))
             }
         }.getOrDefault(emptyList())
+        // One-time migration: preserve the complete old library before removing
+        // its potentially large SharedPreferences entry.
+        if (!file.isFile && parsed.isNotEmpty()) {
+            writeChannels(context, key, parsed)
+            prefs(context).edit().remove(key).apply()
+        }
+        return parsed
     }
 
     fun writeChannels(context: Context, key: String, channels: List<LiveChannel>) {
@@ -97,7 +110,13 @@ private object LiveTvStore {
         channels.forEach { channel ->
             array.put(JSONObject().put("name", channel.name).put("url", channel.url).put("group", channel.group).put("tvgId", channel.tvgId))
         }
-        save(context, mapOf(key to array.toString()))
+        val target = java.io.File(context.filesDir, "$key.json")
+        val temporary = java.io.File(context.filesDir, "$key.json.tmp")
+        temporary.writeText(array.toString(), Charsets.UTF_8)
+        if (!temporary.renameTo(target)) {
+            target.writeText(temporary.readText(Charsets.UTF_8), Charsets.UTF_8)
+            temporary.delete()
+        }
     }
 
     fun readPlaylists(context: Context): List<SavedTvPlaylist> {
