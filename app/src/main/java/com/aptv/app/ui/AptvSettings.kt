@@ -507,7 +507,7 @@ private fun CategoryItem(
                 shape = shape
             )
             .onFocusChanged { focused = it.isFocused }
-            .semantics { contentDescription = label; role = Role.Button; this.selected = selected }
+            .semantics { contentDescription = label; role = Role.Button; stateDescription = if (selected) "Selected" else "Not selected" }
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 11.dp)
     ) {
