@@ -62,6 +62,7 @@ import com.aptv.app.settings.profileLabel
 import com.aptv.app.i18n.AppLanguage
 import com.aptv.app.i18n.AppLanguageRepository
 import com.aptv.app.i18n.tr
+import com.aptv.app.i18n.isRightToLeft
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.LayoutDirection
@@ -250,7 +251,7 @@ private fun APTVApp() {
         page = AppPage.HOME
     }
 
-    CompositionLocalProvider(LocalLayoutDirection provides if (language == AppLanguage.ARABIC) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+    CompositionLocalProvider(LocalLayoutDirection provides if (language.isRightToLeft()) LayoutDirection.Rtl else LayoutDirection.Ltr) {
     Scaffold(
         containerColor = AppBackground,
         topBar = {
