@@ -107,24 +107,11 @@ internal object LiveTvStore {
         }
         restored
     }
-    fun readPlaylists(context: Context): List<SavedTvPlaylist> {
-        val raw = get(context, "library_playlists")
-        if (raw.isBlank()) return emptyList()
-        return runCatching {
-            val array = JSONArray(raw)
-            (0 until array.length()).mapNotNull { index ->
-                val item = array.optJSONObject(index) ?: return@mapNotNull null
-                val url = item.optString("url")
-                if (!url.startsWith("http://") && !url.startsWith("https://")) return@mapNotNull null
-                SavedTvPlaylist(item.optString("name", "Ma playlist"), url)
-            }
-        }.getOrDefault(emptyList())
-    }
-    fun writePlaylists(context: Context, playlists: List<SavedTvPlaylist>) {
-        val array = JSONArray()
-        playlists.forEach { array.put(JSONObject().put("name", it.name).put("url", it.url)) }
-        save(context, mapOf("library_playlists" to array.toString()))
-    }
+    fun readPlaylists(context: Context): List<SavedTvPlaylist> =
+        com.aptv.app.data.TvCatalogueRepository.readPlaylists(context)
+
+    fun writePlaylists(context: Context, playlists: List<SavedTvPlaylist>) =
+        com.aptv.app.data.TvCatalogueRepository.writePlaylists(context, playlists)
 }
 
 internal fun parseM3u(content: String): List<LiveChannel> {
