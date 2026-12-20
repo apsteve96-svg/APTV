@@ -51,6 +51,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -395,7 +396,7 @@ private suspend fun countReachableDirectStreams(channels: List<LiveChannel>): In
         batch.map { channel ->
             async(Dispatchers.IO) {
                 semaphore.withPermit {
-                    runCatching {
+                    try {
                         val connection = URL(channel.url).openConnection() as HttpURLConnection
                         try {
                             connection.connectTimeout = 3_500
@@ -406,11 +407,14 @@ private suspend fun countReachableDirectStreams(channels: List<LiveChannel>): In
                             connection.setRequestProperty("User-Agent", "APTV/3.1 Android")
                             val status = connection.responseCode
                             val type = connection.contentType.orEmpty().lowercase(Locale.ROOT)
-                            if (status !in 200..299 || type.contains("text/html")) return@runCatching false
-                            val stream = connection.inputStream
-                            stream.use { it.read() >= 0 }
+                            if (status !in 200..299 || type.contains("text/html")) false
+                            else connection.inputStream.use { it.read() >= 0 }
                         } finally { connection.disconnect() }
-                    }.getOrDefault(false)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        false
+                    }
                 }
             }
         }.awaitAll().count { it }
