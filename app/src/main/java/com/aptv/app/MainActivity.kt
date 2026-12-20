@@ -337,7 +337,7 @@ private fun APTVApp() {
             }
 
             // Keep a compact in-app player mounted while the user browses other sections.
-            if (!pipMode && page != AppPage.PLAYER && hasMediaItem && mediaController != null) {
+            if (!pipMode && page != AppPage.PLAYER && page != AppPage.LIVE_TV && hasMediaItem && mediaController != null) {
                 MiniPlayerOverlay(
                     controller = mediaController!!,
                     isPlaying = controllerPlaying,

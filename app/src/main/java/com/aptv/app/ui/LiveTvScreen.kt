@@ -611,8 +611,14 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         if (controller?.currentMediaItem != null) {
             AndroidView(
                 modifier = Modifier.fillMaxWidth().height(190.dp),
-                factory = { PlayerView(it).apply { player = controller; useController = true; keepScreenOn = true } },
-                update = { it.player = controller }
+                factory = { viewContext ->
+                    PlayerView(viewContext).apply {
+                        useController = true
+                        keepScreenOn = true
+                        runCatching { player = controller }
+                    }
+                },
+                update = { view -> runCatching { view.player = controller } }
             )
         }
         if (channels.isNotEmpty() || favorites.isNotEmpty() || recent.isNotEmpty()) {
