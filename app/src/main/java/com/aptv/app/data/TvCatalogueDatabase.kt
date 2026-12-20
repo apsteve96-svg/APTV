@@ -154,13 +154,15 @@ internal object TvCatalogueRepository {
     }
 
     fun writePlaylists(context: Context, playlists: List<com.aptv.app.ui.SavedTvPlaylist>) {
-        runBlocking {
-            withContext(Dispatchers.IO) {
-                TvDatabase.get(context).channels().replacePlaylists(
-                    playlists.distinctBy { it.url }.map { TvPlaylistEntity(it.url, it.name) }
-                )
-                context.getSharedPreferences("aptv_live_tv", Context.MODE_PRIVATE)
-                    .edit().putBoolean("room_playlists_migrated", true).commit()
+        synchronized(lock) {
+            runBlocking {
+                withContext(Dispatchers.IO) {
+                    TvDatabase.get(context).channels().replacePlaylists(
+                        playlists.distinctBy { it.url }.map { TvPlaylistEntity(it.url, it.name) }
+                    )
+                    context.getSharedPreferences("aptv_live_tv", Context.MODE_PRIVATE)
+                        .edit().putBoolean("room_playlists_migrated", true).commit()
+                }
             }
         }
     }
