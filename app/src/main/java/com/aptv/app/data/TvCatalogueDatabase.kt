@@ -59,7 +59,7 @@ internal class TvListConverters {
 
 @Dao
 internal interface TvChannelDao {
-    @Query("SELECT * FROM tv_channels WHERE libraryKey = :key ORDER BY rowid")
+    @Query("SELECT * FROM tv_channels WHERE libraryKey = :key ORDER BY name COLLATE NOCASE, url")
     suspend fun getAll(key: String): List<TvChannelEntity>
 
     @Query("SELECT COUNT(*) FROM tv_channels WHERE libraryKey = :key")
