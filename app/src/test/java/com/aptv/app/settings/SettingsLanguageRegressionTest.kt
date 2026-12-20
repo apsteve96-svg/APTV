@@ -80,7 +80,12 @@ class SettingsLanguageRegressionTest {
             "settings_ai_note", "settings_quality_note", "settings_quality", "settings_auto",
             "settings_network_adaptation", "settings_enabled", "settings_buffer_note",
             "settings_profile_note", "settings_github_help", "cast", "epg_download",
-            "epg_results_count", "epg_library_count"
+            "epg_results_count", "epg_library_count", "settings_disabled", "settings_standard",
+            "settings_enhanced_gpu", "settings_profile_auto", "settings_profile_stable",
+            "settings_profile_fast", "settings_profile_low_latency", "settings_profile_economy",
+            "settings_profile_auto_desc", "settings_profile_stable_desc", "settings_profile_fast_desc",
+            "settings_profile_latency_desc", "settings_profile_economy_desc",
+            "settings_live_delay_desc", "settings_save_history_desc"
         )
         assertTrue(AppLanguage.ARABIC.isRightToLeft())
         assertFalse(AppLanguage.FRENCH.isRightToLeft())
