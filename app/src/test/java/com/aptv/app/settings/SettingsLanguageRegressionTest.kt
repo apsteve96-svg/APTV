@@ -64,4 +64,21 @@ class SettingsLanguageRegressionTest {
         AppLanguageRepository.save(context, AppLanguage.PORTUGUESE)
         assertEquals(AppLanguage.PORTUGUESE, AppLanguageRepository.load(context))
     }
+    @Test fun epgAndSettingsTranslationsExistForAllFiveLanguages() {
+        val keys = listOf(
+            "epg_title", "epg_intro", "epg_source_name", "epg_url", "epg_add_refresh",
+            "epg_sources_saved", "edit", "delete", "epg_current_7days", "epg_all_history",
+            "epg_search", "epg_filter_channel", "epg_no_match", "epg_live", "epg_progress",
+            "settings_active_profile", "settings_autoplay", "settings_keep_screen",
+            "settings_reconnect", "settings_clear_history", "settings_device",
+            "settings_github_diagnostics", "show_more_channels", "show_more_programmes",
+            "tv_remote_hint", "mobile_hint"
+        )
+        AppLanguage.values().forEach { language ->
+            keys.forEach { key ->
+                assertNotEquals("Missing ${language.code} translation for $key", key, tr(language, key))
+            }
+        }
+    }
+
 }
