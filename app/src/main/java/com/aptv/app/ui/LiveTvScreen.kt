@@ -289,7 +289,20 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121D32))) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text(tr(language, "public_channels"), color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Listes publiques IPTV-ORG : sélectionnez un pays pour charger ses chaînes gratuites publiquement référencées.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
+                Text("Choisissez une source TV. Les catalogues publics sont chargés à la demande et vos playlists personnelles restent disponibles.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("IPTV-ORG", "Famelack", "Free-TV", "Personnel").forEach { source ->
+                        TextButton(onClick = { sourceMode = source }) {
+                            Text(if (sourceMode == source) "• $source" else source, color = if (sourceMode == source) Color(0xFF19D4C5) else Color.White, fontSize = 11.sp)
+                        }
+                    }
+                }
+                Text(when (sourceMode) {
+                    "Famelack" -> "Famelack · catalogue JSON par pays. Les flux vidéo directs sont lus dans APTV ; les liens YouTube/Web sont ouverts dans le navigateur."
+                    "Free-TV" -> "Free-TV · playlist M3U8 publique mondiale."
+                    "Personnel" -> "Importez une playlist M3U/M3U8 par URL ou ouvrez une playlist enregistrée."
+                    else -> "IPTV-ORG · choisissez un pays ou une région pour charger les chaînes référencées."
+                }, color = Color(0xFF9AA8BB), fontSize = 12.sp)
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -300,16 +313,41 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                         "France" to "fr", "Afrique" to "afr", "Monde" to "ww"
                     ).forEach { (country, code) ->
                         TextButton(onClick = {
-                            val url = "https://iptv-org.github.io/iptv/" +
-                                (if (code.length == 2) "countries/$code" else "regions/$code") + ".m3u"
-                            playlistUrl = url
-                            load(url)
-                        }, enabled = !loading) {
+                            if (sourceMode == "Famelack") {
+                                loadFamelack(code.take(2))
+                            } else if (sourceMode == "IPTV-ORG") {
+                                val url = "https://iptv-org.github.io/iptv/" +
+                                    (if (code.length == 2) "countries/$code" else "regions/$code") + ".m3u"
+                                playlistUrl = url
+                                load(url)
+                            }
+                        }, enabled = !loading && sourceMode in setOf("Famelack", "IPTV-ORG")) {
                             Text(country, color = Color(0xFF19D4C5), fontSize = 11.sp)
                         }
                     }
                 }
-                Text("Ou ajoutez votre propre liste M3U / M3U8 :", color = Color.White, fontSize = 12.sp)
+                if (sourceMode == "Famelack") {
+                    OutlinedTextField(
+                        value = famelackCountry,
+                        onValueChange = { famelackCountry = it.filter(Char::isLetter).take(2).lowercase(Locale.ROOT) },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        label = { Text("Code pays Famelack (2 lettres)") },
+                        placeholder = { Text("bj, ci, ng, gh, fr…") }
+                    )
+                    Button(onClick = { loadFamelack(famelackCountry) }, enabled = !loading && famelackCountry.length == 2, modifier = Modifier.fillMaxWidth()) {
+                        if (loading) CircularProgressIndicator() else Text("Charger Famelack")
+                    }
+                }
+                if (sourceMode == "Free-TV") {
+                    Button(onClick = {
+                        val url = "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"
+                        playlistUrl = url
+                        load(url)
+                    }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+                        if (loading) CircularProgressIndicator() else Text("Charger le catalogue Free-TV")
+                    }
+                }
+                Text("Playlist M3U / M3U8 personnelle ou URL directe :", color = Color.White, fontSize = 12.sp)
                 OutlinedTextField(
                     value = playlistUrl, onValueChange = { playlistUrl = it },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
@@ -392,7 +430,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
 
 
 
-        EpgGuideSection(channels.map { TvGuideChannel(it.name, it.url, it.tvgId) })
+        EpgGuideSection(channels.take(500).map { TvGuideChannel(it.name, it.url, it.tvgId) })
 
         Text(message, color = Color(0xFF19D4C5), fontSize = 12.sp)
         if (controller?.currentMediaItem != null) {
@@ -445,8 +483,11 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     color = Color(0xFF9AA8BB), fontSize = 12.sp
                 )
             }
+            if (visibleChannels.size > 250) {
+                Text("Affichage des 250 premières chaînes sur ${visibleChannels.size}. Utilisez la recherche ou les groupes pour affiner.", color = Color(0xFFFFCC80), fontSize = 11.sp)
+            }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                visibleChannels.forEach { channel ->
+                visibleChannels.take(250).forEach { channel ->
                     val isFavorite = favorites.any { it.url == channel.url }
                     var channelFocused by remember(channel.url) { mutableStateOf(false) }
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2A47))) {
