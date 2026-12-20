@@ -71,6 +71,17 @@ private data class SavedTvPlaylist(val name: String, val url: String)
 
 private data class TvCountry(val code: String, val name: String, val channelCount: Int = 0)
 
+private fun frenchCountryName(country: TvCountry): String {
+    val code = country.code.trim().uppercase(Locale.ROOT)
+    if (code.matches(Regex("^[A-Z]{2}$"))) {
+        val localized = Locale("", code).getDisplayCountry(Locale.FRENCH).trim()
+        if (localized.isNotBlank() && !localized.equals(code, ignoreCase = true)) return localized
+    }
+    return country.name.trim().replace("_", " ").split(Regex("\\s+")).joinToString(" ") { word ->
+        word.lowercase(Locale.FRENCH).replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.FRENCH) else it.toString() }
+    }
+}
+
 private suspend fun fetchCatalogText(address: String, maxBytes: Int = 24 * 1024 * 1024): String = withContext(Dispatchers.IO) {
     val connection = URL(address).openConnection() as HttpURLConnection
     try {
@@ -620,7 +631,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
-                                        "${country.name} (${country.code.uppercase(Locale.ROOT)})" +
+                                        "${frenchCountryName(country)} (${country.code.uppercase(Locale.ROOT)})" +
                                             if (country.channelCount > 0) " · ${country.channelCount}" else "",
                                         color = Color(0xFF19D4C5), fontSize = 12.sp
                                     )
