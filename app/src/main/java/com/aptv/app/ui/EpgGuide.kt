@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -27,6 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aptv.app.data.TvEpgRepository
+import com.aptv.app.i18n.AppLanguage
+import com.aptv.app.i18n.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -193,7 +193,7 @@ private suspend fun importXmlTv(
 }
 
 @Composable
-internal fun EpgGuideSection(channels: List<TvGuideChannel>) {
+internal fun EpgGuideSection(channels: List<TvGuideChannel>, language: AppLanguage = AppLanguage.FRENCH) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var url by remember { mutableStateOf("") }
@@ -204,9 +204,10 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>) {
     var programs by remember { mutableStateOf(emptyList<TvProgram>()) }
     var loading by remember { mutableStateOf(false) }
     var loadingMessage by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf("Ajoutez une ou plusieurs sources XMLTV. Les guides seront conservés sur cet appareil.") }
+    var message by remember { mutableStateOf("") }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showAll by remember { mutableStateOf(false) }
+    var displayProgramLimit by remember { mutableIntStateOf(100) }
     var searchJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
     fun reloadSources() {
@@ -246,6 +247,7 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>) {
         }
     }
     LaunchedEffect(channels, query, selectedChannel, showAll, sources, now) {
+        displayProgramLimit = 100
         if (sources.isNotEmpty() && channels.isNotEmpty()) {
             delay(250)
             reloadPrograms()
@@ -254,26 +256,26 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>) {
 
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121D32))) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("3 · GUIDE TV INTELLIGENT (EPG)", color = Color.White, fontWeight = FontWeight.Bold)
-            Text("Associez les programmes à toute la bibliothèque. Plusieurs XMLTV peuvent être importés et restent disponibles après fermeture de l’application.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
+            Text(tr(language, "epg_title"), color = Color.White, fontWeight = FontWeight.Bold)
+            Text(tr(language, "epg_intro"), color = Color(0xFF9AA8BB), fontSize = 12.sp)
             OutlinedTextField(value = name, onValueChange = { name = it }, modifier = Modifier.fillMaxWidth(),
-                singleLine = true, label = { Text("Nom de la source (facultatif)") })
+                singleLine = true, label = { Text(tr(language, "epg_source_name")) })
             OutlinedTextField(value = url, onValueChange = { url = it }, modifier = Modifier.fillMaxWidth(),
-                singleLine = true, label = { Text("URL XMLTV / XML.GZ") },
+                singleLine = true, label = { Text(tr(language, "epg_url")) },
                 placeholder = { Text("https://serveur.exemple/epg.xml.gz") })
             Button(onClick = {
                 val address = url.trim()
                 if (!address.startsWith("https://") && !address.startsWith("http://")) {
-                    message = "Saisissez une URL HTTP ou HTTPS valide."
+                    message = tr(language, "epg_invalid_url")
                 } else {
                     loading = true
                     loadingMessage = "Téléchargement et import par lots…"
-                    message = "Import en cours. Les programmes précédemment enregistrés restent disponibles."
+                    message = tr(language, "epg_importing")
                     scope.launch {
                         runCatching {
                             importXmlTv(context, address, name.trim().ifBlank { runCatching { URL(address).host }.getOrDefault("Guide XMLTV") }, channels)
                         }.onSuccess { count ->
-                            message = "$count programmes importés et enregistrés."
+                            message = "$count ${tr(language, "epg_import_success")}"
                             url = ""; name = ""
                             reloadSources()
                             reloadPrograms()
@@ -283,7 +285,7 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>) {
                     }
                 }
             }, enabled = !loading && url.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
-                if (loading) CircularProgressIndicator() else Text("Ajouter / actualiser cette source")
+                if (loading) CircularProgressIndicator() else Text(tr(language, "epg_add_refresh"))
             }
             if (loading) Text(loadingMessage, color = Color(0xFFFFD166), fontSize = 11.sp)
             Text(message, color = Color(0xFF19D4C5), fontSize = 11.sp)
@@ -299,49 +301,54 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>) {
                         TextButton(onClick = {
                             url = source.url
                             name = source.name
-                        }) { Text("Modifier") }
+                        }) { Text(tr(language, "edit")) }
                         TextButton(onClick = {
                             scope.launch {
                                 withContext(Dispatchers.IO) { TvEpgRepository.removeSource(context, source.url) }
                                 reloadSources()
-                                message = "Source supprimée."
+                                message = tr(language, "epg_source_removed")
                             }
-                        }) { Text("Supprimer") }
+                        }) { Text(tr(language, "delete")) }
                     }
                 }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                TextButton(onClick = { showAll = false; selectedChannel = "Toutes" }) { Text("En cours + 7 jours") }
-                TextButton(onClick = { showAll = true; selectedChannel = "Toutes" }) { Text("Tout l’historique") }
+                TextButton(onClick = { showAll = false; selectedChannel = "Toutes" }) { Text(tr(language, "epg_current_7days")) }
+                TextButton(onClick = { showAll = true; selectedChannel = "Toutes" }) { Text(tr(language, "epg_all_history")) }
             }
             OutlinedTextField(value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
-                singleLine = true, label = { Text("Rechercher un programme ou une description") })
+                singleLine = true, label = { Text(tr(language, "epg_search")) })
             OutlinedTextField(value = selectedChannel, onValueChange = { selectedChannel = it.ifBlank { "Toutes" } },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text("Filtrer par chaîne (Toutes ou nom exact)") })
+                label = { Text(tr(language, "epg_filter_channel")) })
             Text("Résultats : ${programs.size} · Bibliothèque : ${channels.size} chaînes", color = Color(0xFF9AA8BB), fontSize = 10.sp)
-            if (programs.isEmpty() && sources.isNotEmpty()) Text("Aucun programme correspondant. Vérifiez les tvg-id du guide et de vos chaînes.", color = Color(0xFFFFCC80), fontSize = 12.sp)
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp),
+            if (programs.isEmpty() && sources.isNotEmpty()) Text(tr(language, "epg_no_match"), color = Color(0xFFFFCC80), fontSize = 12.sp)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                items(programs, key = { "${it.sourceUrl}|${it.channelId}|${it.start}|${it.title}" }) { program ->
+                programs.take(displayProgramLimit).forEach { program ->
                     val live = program.start <= now && program.stop > now
                     Column(Modifier.fillMaxWidth().background(Color(0xFF1B2A47), RoundedCornerShape(9.dp)).padding(10.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Row {
                             Text(program.channelId, color = Color(0xFF19D4C5), fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp, modifier = Modifier.weight(1f))
-                            Text(if (live) "EN COURS" else "${timeLabel(program.start)} – ${timeLabel(program.stop)}",
+                            Text(if (live) tr(language, "epg_live") else "${timeLabel(program.start)} – ${timeLabel(program.stop)}",
                                 color = if (live) Color(0xFF81C784) else Color(0xFF9AA8BB), fontSize = 10.sp)
                         }
                         Text(program.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         if (program.description.isNotBlank()) Text(program.description, color = Color(0xFF9AA8BB), fontSize = 11.sp, maxLines = 3)
                         if (live) {
                             val progress = (((now - program.start).toFloat() / (program.stop - program.start)).coerceIn(0f, 1f) * 100).toInt()
-                            Text("Progression : $progress %", color = Color(0xFF81C784), fontSize = 10.sp)
+                            Text("${tr(language, "epg_progress")} : $progress %", color = Color(0xFF81C784), fontSize = 10.sp)
                         }
+                    }
+                }
+                if (displayProgramLimit < programs.size) {
+                    TextButton(onClick = { displayProgramLimit = (displayProgramLimit + 100).coerceAtMost(programs.size) }) {
+                        Text("Afficher 100 programmes supplémentaires (${programs.size - displayProgramLimit})")
                     }
                 }
             }
