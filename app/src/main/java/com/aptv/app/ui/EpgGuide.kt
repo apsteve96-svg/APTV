@@ -106,7 +106,6 @@ private suspend fun importXmlTv(
         connection.instanceFollowRedirects = true
         connection.setRequestProperty("User-Agent", "APTV/2.9 Android")
         if (connection.responseCode !in 200..299) error("Le serveur XMLTV a répondu HTTP ${connection.responseCode}.")
-        if (connection.contentLengthLong > 100L * 1024 * 1024) error("Le fichier XMLTV compressé dépasse 100 Mo.")
         val buffered = BufferedInputStream(connection.inputStream, 64 * 1024)
         buffered.mark(2)
         val first = buffered.read()
@@ -114,8 +113,11 @@ private suspend fun importXmlTv(
         buffered.reset()
         val gzip = address.substringBefore("?").endsWith(".gz", true) ||
             connection.contentEncoding.equals("gzip", true) || (first == 0x1f && second == 0x8b)
-        val decoded = if (gzip) GZIPInputStream(buffered, 64 * 1024) else buffered
-        val bounded = BoundedInputStream(decoded, 500L * 1024 * 1024)
+        val maxWireBytes = if (gzip) 100L * 1024 * 1024 else 500L * 1024 * 1024
+        if (connection.contentLengthLong > maxWireBytes) error("Le fichier XMLTV dépasse la limite autorisée.")
+        val boundedWire = BoundedInputStream(buffered, maxWireBytes)
+        val decoded = if (gzip) GZIPInputStream(boundedWire, 64 * 1024) else boundedWire
+        val bounded = if (gzip) BoundedInputStream(decoded, 500L * 1024 * 1024) else decoded
         val parser = Xml.newPullParser().apply {
             setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
             setInput(bounded, null)
