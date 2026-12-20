@@ -5,6 +5,7 @@ import com.aptv.app.player.DiagnosticsExport
 import com.google.android.gms.cast.framework.CastSession
 import com.google.android.gms.cast.framework.SessionManagerListener
 import androidx.media3.cast.Cast
+import com.yinnho.upnpcast.DLNACast
 
 @kotlin.OptIn(androidx.media3.common.util.UnstableApi::class, androidx.media3.common.util.ExperimentalApi::class)
 object CastRuntime {
@@ -62,6 +63,7 @@ class APTVApplication : Application() {
         super.onCreate()
         DiagnosticsExport.initialize(this)
         CastRuntime.initialize(this)
+        DLNACast.init(this)
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
             runCatching { DiagnosticsExport.recordFatal(this, thread, throwable) }
