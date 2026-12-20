@@ -27,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -344,6 +345,17 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     message = error.message ?: "Impossible de charger le catalogue Famelack."
                 }
             loading = false
+        }
+    }
+
+    // Migration de compatibilité : les anciennes versions mémorisaient l'URL
+    // de la dernière playlist, mais pas encore la bibliothèque fusionnée.
+    // La recharger une seule fois évite de présenter une bibliothèque vide
+    // après la mise à jour, sans remplacer les chaînes déjà sauvegardées.
+    LaunchedEffect(savedPlaylist, channels.isEmpty()) {
+        if (channels.isEmpty() && savedPlaylist.startsWith("http://") || 
+            channels.isEmpty() && savedPlaylist.startsWith("https://")) {
+            load(savedPlaylist)
         }
     }
 
