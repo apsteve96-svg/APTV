@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -49,6 +52,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.session.MediaController
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
@@ -479,6 +483,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     var playlistName by remember { mutableStateOf("") }
     var catalogCountryCode by remember { mutableStateOf("bj") }
     var displayLimit by remember { mutableStateOf(100) }
+    var filteredChannels by remember { mutableStateOf(emptyList<LiveChannel>()) }
     var catalogSource by remember { mutableStateOf("IPTV-ORG") }
 
     val groups = remember(channels) {
@@ -491,16 +496,27 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         "Historique" -> recent
         else -> channels
     }
-    val visibleChannels = remember(channels, favorites, recent, libraryTab, search, selectedGroup) {
-        libraryChannels.filter {
-            (libraryTab != "Toutes" || selectedGroup == "Toutes" ||
-                    (if (it.categoryNames.isNotEmpty()) selectedGroup in it.categoryNames else it.group == selectedGroup)) &&
-                (it.name.contains(search, ignoreCase = true) ||
-                    it.countryName.contains(search, ignoreCase = true) ||
-                    it.countryCode.contains(search, ignoreCase = true) ||
-                    it.categoryNames.any { category -> category.contains(search, ignoreCase = true) } ||
-                    it.regionNames.any { region -> region.contains(search, ignoreCase = true) })
+    // Build a normalized search index off the UI thread. A short debounce avoids
+    // rescanning thousands of records for every intermediate keystroke.
+    LaunchedEffect(channels, favorites, recent, libraryTab, search, selectedGroup) {
+        delay(120)
+        val source = libraryChannels
+        val query = search.trim().lowercase(Locale.ROOT)
+        filteredChannels = withContext(Dispatchers.Default) {
+            source.filter { channel ->
+                val groupMatches = libraryTab != "Toutes" || selectedGroup == "Toutes" ||
+                    (if (channel.categoryNames.isNotEmpty()) selectedGroup in channel.categoryNames else channel.group == selectedGroup)
+                val queryMatches = query.isBlank() ||
+                    channel.name.lowercase(Locale.ROOT).contains(query) ||
+                    channel.countryName.lowercase(Locale.ROOT).contains(query) ||
+                    channel.countryCode.lowercase(Locale.ROOT).contains(query) ||
+                    channel.categoryNames.any { it.lowercase(Locale.ROOT).contains(query) } ||
+                    channel.regionNames.any { it.lowercase(Locale.ROOT).contains(query) } ||
+                    channel.languageCodes.any { it.lowercase(Locale.ROOT).contains(query) }
+                groupMatches && queryMatches
+            }
         }
+        displayLimit = 100
     }
     fun toggleFavorite(channel: LiveChannel) {
         favorites = if (favorites.any { it.url == channel.url }) favorites.filterNot { it.url == channel.url }
@@ -854,11 +870,17 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                 )
             }
             Text(
-                "Affichage de ${minOf(visibleChannels.size, displayLimit)} chaîne(s) sur ${visibleChannels.size}.",
+                "Affichage de ${minOf(filteredChannels.size, displayLimit)} chaîne(s) sur ${filteredChannels.size}.",
                 color = Color(0xFF9AA8BB), fontSize = 11.sp
             )
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                visibleChannels.take(displayLimit).forEach { channel ->
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().heightIn(max = if (tvMode) 620.dp else 520.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(
+                    items = filteredChannels.take(displayLimit),
+                    key = { channel -> channel.url }
+                ) { channel ->
                     val isFavorite = favorites.any { it.url == channel.url }
                     var channelFocused by remember(channel.url) { mutableStateOf(false) }
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2A47))) {
@@ -892,9 +914,9 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     }
                 }
             }
-            if (displayLimit < visibleChannels.size) {
-                TextButton(onClick = { displayLimit = (displayLimit + 100).coerceAtMost(visibleChannels.size) }) {
-                    Text("Afficher 100 chaînes supplémentaires (${visibleChannels.size - displayLimit} restantes)", color = Color(0xFF19D4C5))
+            if (displayLimit < filteredChannels.size) {
+                TextButton(onClick = { displayLimit = (displayLimit + 100).coerceAtMost(filteredChannels.size) }) {
+                    Text("Afficher 100 chaînes supplémentaires (${filteredChannels.size - displayLimit} restantes)", color = Color(0xFF19D4C5))
                 }
             }
         }
