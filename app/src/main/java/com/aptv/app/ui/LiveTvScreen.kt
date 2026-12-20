@@ -69,6 +69,91 @@ private data class LiveChannel(
 )
 private data class SavedTvPlaylist(val name: String, val url: String)
 
+private data class TvCountry(val code: String, val name: String, val channelCount: Int = 0)
+
+private suspend fun fetchCatalogText(address: String, maxBytes: Int = 24 * 1024 * 1024): String = withContext(Dispatchers.IO) {
+    val connection = URL(address).openConnection() as HttpURLConnection
+    try {
+        connection.connectTimeout = 15_000
+        connection.readTimeout = 35_000
+        connection.instanceFollowRedirects = true
+        connection.setRequestProperty("User-Agent", "APTV/3.1 Android")
+        val code = connection.responseCode
+        if (code !in 200..299) error("Catalogue indisponible (HTTP $code).")
+        if (connection.contentLengthLong > maxBytes) error("Le catalogue dépasse la taille autorisée.")
+        val bytes = connection.inputStream.use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(16 * 1024)
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                if (total > maxBytes) error("Le catalogue dépasse la taille autorisée.")
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
+        bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
+    } finally { connection.disconnect() }
+}
+
+private suspend fun downloadCountryCatalog(source: String): List<TvCountry> {
+    val result = when (source) {
+        "Famelack" -> {
+            val root = JSONObject(fetchCatalogText("https://raw.githubusercontent.com/famelack/famelack-data/main/tv/countries_metadata.json"))
+            buildList {
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val code = keys.next()
+                    val item = root.optJSONObject(code) ?: continue
+                    val count = item.optInt("channelCount", 0)
+                    if (item.optBoolean("hasChannels", false) && count > 0) {
+                        add(TvCountry(code.lowercase(Locale.ROOT), item.optString("country", code), count))
+                    }
+                }
+            }
+        }
+        "IPTV-ORG" -> {
+            val countries = JSONArray(fetchCatalogText("https://iptv-org.github.io/api/countries.json"))
+            val channels = JSONArray(fetchCatalogText("https://iptv-org.github.io/api/channels.json"))
+            val counts = HashMap<String, Int>()
+            for (i in 0 until channels.length()) {
+                val channel = channels.optJSONObject(i) ?: continue
+                val code = channel.optString("country").trim().uppercase(Locale.ROOT)
+                if (code.matches(Regex("^[A-Z]{2}$"))) counts[code] = (counts[code] ?: 0) + 1
+            }
+            buildList {
+                for (i in 0 until countries.length()) {
+                    val item = countries.optJSONObject(i) ?: continue
+                    val code = item.optString("code").uppercase(Locale.ROOT)
+                    val count = counts[code] ?: 0
+                    if (count > 0) add(TvCountry(code.lowercase(Locale.ROOT), item.optString("name", code), count))
+                }
+            }
+        }
+        "Free-TV" -> {
+            val files = JSONArray(fetchCatalogText("https://api.github.com/repos/Free-TV/IPTV/contents/playlists"))
+            buildList {
+                for (i in 0 until files.length()) {
+                    val item = files.optJSONObject(i) ?: continue
+                    val file = item.optString("name")
+                    if (!file.startsWith("playlist_") || !file.endsWith(".m3u8")) continue
+                    val slug = file.removePrefix("playlist_").removeSuffix(".m3u8")
+                    if (slug.startsWith("zz_") || slug.endsWith("_vod") || slug.isBlank()) continue
+                    val name = slug.split("_").joinToString(" ") { part ->
+                        part.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
+                    }
+                    add(TvCountry(slug, name))
+                }
+            }
+        }
+        else -> emptyList()
+    }
+    return result.distinctBy { it.code.lowercase(Locale.ROOT) }
+        .sortedBy { it.name.lowercase(Locale.ROOT) }
+}
+
 private object LiveTvStore {
     private const val PREFS = "aptv_live_tv"
     private fun prefs(context: Context) =
@@ -282,6 +367,9 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     var playlistName by remember { mutableStateOf("") }
     var sourceMode by remember { mutableStateOf("IPTV-ORG") }
     var famelackCountry by remember { mutableStateOf(LiveTvStore.get(context, "famelack_country", "bj")) }
+    var countryCatalog by remember { mutableStateOf(emptyList<TvCountry>()) }
+    var countrySearch by remember { mutableStateOf("") }
+    var countryCatalogLoading by remember { mutableStateOf(false) }
     var loadToken by remember { mutableStateOf(0) }
 
     val groups = remember(channels) { listOf("Toutes") + channels.map { it.group }.distinct().sorted() }
@@ -332,6 +420,41 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     if (requestToken == loadToken) message = error.message ?: "Impossible de charger la playlist."
                 }
             if (requestToken == loadToken) loading = false
+        }
+    }
+
+    fun loadCountryCatalog(source: String) {
+        countryCatalog = emptyList()
+        countrySearch = ""
+        countryCatalogLoading = true
+        scope.launch {
+            runCatching { downloadCountryCatalog(source) }
+                .onSuccess { result ->
+                    if (sourceMode == source) {
+                        countryCatalog = result
+                        if (result.isEmpty()) message = "Aucun pays avec des chaînes n’a été trouvé pour $source."
+                    }
+                }
+                .onFailure { error ->
+                    if (sourceMode == source) message = "Impossible de récupérer les pays de $source : ${error.message ?: "erreur réseau"}"
+                }
+            countryCatalogLoading = false
+        }
+    }
+
+    fun loadSelectedCountry(country: TvCountry) {
+        when (sourceMode) {
+            "Famelack" -> loadFamelack(country.code)
+            "IPTV-ORG" -> {
+                val url = "https://iptv-org.github.io/iptv/countries/${country.code}.m3u"
+                playlistUrl = url
+                load(url)
+            }
+            "Free-TV" -> {
+                val url = "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_${country.code}.m3u8"
+                playlistUrl = url
+                load(url)
+            }
         }
     }
 
@@ -457,7 +580,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                 Text("Choisissez une source TV. Les catalogues publics sont chargés à la demande et vos playlists personnelles restent disponibles.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf("IPTV-ORG", "Famelack", "Free-TV", "Personnel").forEach { source ->
-                        TextButton(onClick = { sourceMode = source }) {
+                        TextButton(onClick = { sourceMode = source; if (source != "Personnel") loadCountryCatalog(source) else countryCatalog = emptyList() }) {
                             Text(if (sourceMode == source) "• $source" else source, color = if (sourceMode == source) Color(0xFF19D4C5) else Color.White, fontSize = 11.sp)
                         }
                     }
@@ -468,48 +591,42 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     "Personnel" -> "Importez une playlist M3U/M3U8 par URL ou ouvrez une playlist enregistrée."
                     else -> "IPTV-ORG · choisissez un pays ou une région pour charger les chaînes référencées."
                 }, color = Color(0xFF9AA8BB), fontSize = 12.sp)
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    listOf(
-                        "Bénin" to "bj", "Côte d’Ivoire" to "ci", "Sénégal" to "sn",
-                        "Togo" to "tg", "Nigeria" to "ng", "Ghana" to "gh",
-                        "France" to "fr", "Afrique" to "afr", "Monde" to "ww"
-                    ).forEach { (country, code) ->
-                        TextButton(onClick = {
-                            if (sourceMode == "Famelack") {
-                                loadFamelack(code.take(2))
-                            } else if (sourceMode == "IPTV-ORG") {
-                                val url = "https://iptv-org.github.io/iptv/" +
-                                    (if (code.length == 2) "countries/$code" else "regions/$code") + ".m3u"
-                                playlistUrl = url
-                                load(url)
-                            }
-                        }, enabled = !loading && (sourceMode == "IPTV-ORG" || (sourceMode == "Famelack" && code.length == 2))) {
-                            Text(country, color = Color(0xFF19D4C5), fontSize = 11.sp)
-                        }
-                    }
-                }
-                if (sourceMode == "Famelack") {
+                if (sourceMode != "Personnel") {
                     OutlinedTextField(
-                        value = famelackCountry,
-                        onValueChange = { famelackCountry = it.filter(Char::isLetter).take(2).lowercase(Locale.ROOT) },
-                        modifier = Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text("Code pays Famelack (2 lettres)") },
-                        placeholder = { Text("bj, ci, ng, gh, fr…") }
+                        value = countrySearch,
+                        onValueChange = { countrySearch = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Rechercher un pays") },
+                        placeholder = { Text("Nom du pays ou code…") }
                     )
-                    Button(onClick = { loadFamelack(famelackCountry) }, enabled = !loading && famelackCountry.length == 2, modifier = Modifier.fillMaxWidth()) {
-                        if (loading) CircularProgressIndicator() else Text("Charger Famelack")
-                    }
-                }
-                if (sourceMode == "Free-TV") {
-                    Button(onClick = {
-                        val url = "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"
-                        playlistUrl = url
-                        load(url)
-                    }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
-                        if (loading) CircularProgressIndicator() else Text("Charger le catalogue Free-TV")
+                    Text(
+                        if (countryCatalogLoading) "Récupération des pays disponibles…" else "${countryCatalog.size} pays avec chaînes disponibles dans $sourceMode",
+                        color = Color(0xFF9AA8BB), fontSize = 11.sp
+                    )
+                    if (countryCatalogLoading) {
+                        CircularProgressIndicator()
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().height(220.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            countryCatalog.filter {
+                                it.name.contains(countrySearch, true) || it.code.contains(countrySearch, true)
+                            }.forEach { country ->
+                                TextButton(
+                                    onClick = { loadSelectedCountry(country) },
+                                    enabled = !loading,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        "${country.name} (${country.code.uppercase(Locale.ROOT)})" +
+                                            if (country.channelCount > 0) " · ${country.channelCount}" else "",
+                                        color = Color(0xFF19D4C5), fontSize = 12.sp
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 Text("Playlist M3U / M3U8 personnelle ou URL directe :", color = Color.White, fontSize = 12.sp)
