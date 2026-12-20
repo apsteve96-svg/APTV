@@ -466,7 +466,7 @@ private suspend fun downloadPlaylistToCache(
             offset = 0L
             part.delete()
         }
-        metadata.writeText(connection.getHeaderField("ETag").orEmpty() + "\\n" + connection.getHeaderField("Last-Modified").orEmpty())
+        metadata.writeText(connection.getHeaderField("ETag").orEmpty() + "\n" + connection.getHeaderField("Last-Modified").orEmpty())
         val declared = connection.contentLengthLong
         if (declared > maxBytes || offset + declared > maxBytes) {
             part.delete()
@@ -518,7 +518,7 @@ private suspend fun parsePlaylistFileInBatches(
             if (line.startsWith("#EXTINF", true)) {
                 val metadata = line.substringAfter("#EXTINF:", "")
                 pendingName = metadata.substringAfterLast(",", "").trim()
-                    .ifBlank { metadata.substringAfter("tvg-name=\\\"", "").substringBefore("\\\"") }
+                    .ifBlank { metadata.substringAfter("tvg-name=\"", "").substringBefore("\"") }
                     .ifBlank { "Chaîne ${count + batch.size + 1}" }
                 pendingGroup = Regex("group-title=\\\"([^\\\"]*)\\\"").find(metadata)
                     ?.groupValues?.getOrNull(1)?.ifBlank { "Chaînes" } ?: "Chaînes"
