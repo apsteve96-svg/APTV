@@ -300,6 +300,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     var savedPlaylists by remember { mutableStateOf(emptyList<SavedTvPlaylist>()) }
     var playlistName by remember { mutableStateOf("") }
     var famelackCountryCode by remember { mutableStateOf("bj") }
+    var displayLimit by remember { mutableStateOf(100) }
 
     val groups = remember(channels) { listOf("Toutes") + channels.map { it.group }.distinct().sorted() }
     val libraryChannels = when (libraryTab) {
@@ -376,6 +377,8 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
             loading = false
         }
     }
+
+    LaunchedEffect(search, selectedGroup, libraryTab) { displayLimit = 100 }
 
     // Read the local library off the UI thread. Large imported catalogues must
     // never be parsed synchronously during Compose screen creation.
@@ -635,11 +638,11 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                 )
             }
             Text(
-                "Affichage des ${minOf(visibleChannels.size, 100)} premières chaînes sur ${visibleChannels.size}.",
+                "Affichage de ${minOf(visibleChannels.size, displayLimit)} chaîne(s) sur ${visibleChannels.size}.",
                 color = Color(0xFF9AA8BB), fontSize = 11.sp
             )
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                visibleChannels.take(100).forEach { channel ->
+                visibleChannels.take(displayLimit).forEach { channel ->
                     val isFavorite = favorites.any { it.url == channel.url }
                     var channelFocused by remember(channel.url) { mutableStateOf(false) }
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2A47))) {
@@ -662,6 +665,11 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                             }
                         }
                     }
+                }
+            }
+            if (displayLimit < visibleChannels.size) {
+                TextButton(onClick = { displayLimit = (displayLimit + 100).coerceAtMost(visibleChannels.size) }) {
+                    Text("Afficher 100 chaînes supplémentaires (${visibleChannels.size - displayLimit} restantes)", color = Color(0xFF19D4C5))
                 }
             }
         }
