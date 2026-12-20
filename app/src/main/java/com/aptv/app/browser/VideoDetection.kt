@@ -89,8 +89,9 @@ class VideoDetectionBridge(
         if (lower.contains("doubleclick") || lower.contains("googlesyndication") ||
             lower.contains("adservice") || lower.contains("/ads/")) return
 
-        if (!allowRateLimitedMessage()) return
         val key = dedupeKey(cleanUrl)
+        synchronized(detected) { if (key in detected) return }
+        if (!allowRateLimitedMessage()) return
         synchronized(detected) {
             if (key in detected) return
             if (detected.size >= MAX_DETECTED) {
