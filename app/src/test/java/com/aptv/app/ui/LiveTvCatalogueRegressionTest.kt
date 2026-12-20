@@ -102,4 +102,56 @@ class LiveTvCatalogueRegressionTest {
         assertEquals(listOf("fra"), merged.languageCodes)
     }
 
+    @Test fun normalizedSearchIndexFindsChannelsAcrossMetadataAndGroups() {
+        val channels = listOf(
+            LiveChannel(
+                name = "Benin News", url = "https://cdn.example/benin.m3u8",
+                group = "Actualités", tvgId = "benin.news", source = "IPTV-ORG",
+                countryCode = "BJ", countryName = "Bénin",
+                regionNames = listOf("Afrique de l'Ouest"),
+                categoryNames = listOf("News"), languageCodes = listOf("fra")
+            ),
+            LiveChannel(
+                name = "Sport One", url = "https://cdn.example/sport.m3u8",
+                group = "Sports", countryName = "Nigeria"
+            )
+        )
+        val index = buildChannelSearchIndex(channels)
+
+        assertEquals("Benin News", searchChannelIndex(index, "BÉNIN").single().name)
+        assertEquals("Benin News", searchChannelIndex(index, "fra").single().name)
+        assertEquals("Sport One", searchChannelIndex(index, "", "Sports").single().name)
+        assertEquals(2, searchChannelIndex(index, "").size)
+    }
+
+    @Test fun addingAnotherSourceKeepsExistingLibraryAndDeduplicatesByUrl() {
+        val existing = listOf(
+            LiveChannel("Old channel", "https://legacy.example/live.m3u8", source = "Playlist"),
+            LiveChannel("Existing news", "https://news.example/live.m3u8", source = "IPTV-ORG")
+        )
+        val incoming = listOf(
+            LiveChannel("New sports", "https://sports.example/live.m3u8", source = "Free-TV"),
+            LiveChannel("Updated news", "https://news.example/live.m3u8", source = "Famelack")
+        )
+
+        val merged = mergeLiveChannels(existing, incoming)
+
+        assertEquals(3, merged.size)
+        assertTrue(merged.any { it.url == "https://legacy.example/live.m3u8" })
+        assertTrue(merged.any { it.url == "https://sports.example/live.m3u8" && it.source == "Free-TV" })
+        assertEquals("Updated news", merged.single { it.url == "https://news.example/live.m3u8" }.name)
+    }
+
+    @Test fun favoriteWritesRejectOlderSnapshotsWhenTheyArriveLate() {
+        val channelA = LiveChannel("A", "https://a.example/live.m3u8")
+        val channelB = LiveChannel("B", "https://b.example/live.m3u8")
+        val firstRevision = LiveTvStore.nextRevision("library_favorites")
+        val secondRevision = LiveTvStore.nextRevision("library_favorites")
+
+        LiveTvStore.writeChannels(context, "library_favorites", secondRevision, listOf(channelB))
+        LiveTvStore.writeChannels(context, "library_favorites", firstRevision, listOf(channelA))
+
+        assertEquals(listOf(channelB), LiveTvStore.readChannels(context, "library_favorites"))
+    }
+
 }
