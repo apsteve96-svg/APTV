@@ -174,6 +174,15 @@ fun tr(language: AppLanguage, key: String): String {
         "settings_profile_fast_desc" to listOf("Démarrage rapide, réseau stable recommandé.", "Fast startup; a stable network is recommended.", "Arranque rápido; recomenda-se uma rede estável.", "Inicio rápido; se recomienda una red estable.", "بدء سريع؛ يوصى بشبكة مستقرة."),
         "settings_profile_latency_desc" to listOf("Délai réduit sur les flux en direct compatibles, plus sensible aux coupures.", "Lower delay on compatible live streams; more sensitive to interruptions.", "Menor atraso em transmissões compatíveis, mas mais sensível a falhas.", "Menor retraso en emisiones compatibles, pero más sensible a cortes.", "تأخير أقل في البث المباشر المتوافق، لكنه أكثر حساسية للانقطاع."),
         "settings_profile_economy_desc" to listOf("Tampon léger pour les appareils modestes.", "Smaller buffer for lower-end devices.", "Buffer reduzido para dispositivos modestos.", "Buffer reducido para dispositivos modestos.", "تخزين مؤقت صغير للأجهزة محدودة الإمكانات."),
+        "add_favorite" to listOf("Ajouter aux favoris", "Add to favourites", "Adicionar aos favoritos", "Añadir a favoritos", "إضافة إلى المفضلة"),
+        "remove_favorite" to listOf("Retirer des favoris", "Remove from favourites", "Remover dos favoritos", "Quitar de favoritos", "إزالة من المفضلة"),
+        "play_channel" to listOf("Lire la chaîne", "Play channel", "Reproduzir canal", "Reproducir canal", "تشغيل القناة"),
+        "availability_label" to listOf("Disponibilité", "Availability", "Disponibilidade", "Disponibilidad", "التوفر"),
+        "available" to listOf("Accessible", "Available", "Disponível", "Disponible", "متاح"),
+        "offline" to listOf("Hors ligne", "Offline", "Offline", "Sin conexión", "غير متصل"),
+        "protected" to listOf("Protégé / accès refusé", "Protected / access denied", "Protegido / acesso recusado", "Protegido / acceso denegado", "محمي / تم رفض الوصول"),
+        "check_status" to listOf("À vérifier", "Needs checking", "A verificar", "Por comprobar", "يحتاج إلى التحقق"),
+        "availability_probe" to listOf("Vérifier la disponibilité (20 premières)", "Check availability (first 20)", "Verificar disponibilidade (20 primeiras)", "Comprobar disponibilidad (20 primeras)", "التحقق من التوفر (أول 20)"),
         "settings_live_delay_desc" to listOf("Activé uniquement si le flux HLS/DASH fournit une fenêtre de direct consultable.", "Only works when the HLS/DASH stream provides a seekable live window.", "Só funciona quando o fluxo HLS/DASH disponibiliza uma janela de emissão pesquisável.", "Solo funciona si el flujo HLS/DASH ofrece una ventana de directo navegable.", "يعمل فقط إذا وفر بث HLS/DASH نافذة مباشرة قابلة للتنقل."),
         "settings_save_history_desc" to listOf("Conserver les pages visitées et les vidéos lues.", "Keep visited pages and played videos.", "Guardar páginas visitadas e vídeos reproduzidos.", "Conservar páginas visitadas y vídeos reproducidos.", "الاحتفاظ بالصفحات التي تمت زيارتها ومقاطع الفيديو المشغلة.")
     )
