@@ -85,7 +85,9 @@ class SettingsLanguageRegressionTest {
             "settings_profile_fast", "settings_profile_low_latency", "settings_profile_economy",
             "settings_profile_auto_desc", "settings_profile_stable_desc", "settings_profile_fast_desc",
             "settings_profile_latency_desc", "settings_profile_economy_desc",
-            "settings_live_delay_desc", "settings_save_history_desc"
+            "settings_live_delay_desc", "settings_save_history_desc", "add_favorite",
+            "remove_favorite", "play_channel", "availability_label", "available", "offline",
+            "protected", "check_status", "availability_probe"
         )
         assertTrue(AppLanguage.ARABIC.isRightToLeft())
         assertFalse(AppLanguage.FRENCH.isRightToLeft())
