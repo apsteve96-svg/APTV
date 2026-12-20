@@ -424,7 +424,7 @@ private suspend fun downloadFamelackCountry(countryCode: String): List<LiveChann
 
 /** Resumable app-private download using HTTP Range/If-Range when supported. */
 private suspend fun downloadPlaylistToCache(
-    context: Context, address: String, onProgress: (Long, Long) -> Unit
+    context: Context, address: String, onProgress: suspend (Long, Long) -> Unit
 ): java.io.File = withContext(Dispatchers.IO) {
     val digest = java.security.MessageDigest.getInstance("SHA-256")
         .digest(address.toByteArray(Charsets.UTF_8))
@@ -481,7 +481,7 @@ private suspend fun downloadPlaylistToCache(
                     total += n
                     if (total > maxBytes) error("La playlist dépasse la limite de 12 Mo.")
                     output.write(buffer, 0, n)
-                    if (total % (128 * 1024) < n) onProgress(total, if (declared > 0) offset + declared else -1L)
+                    if (total % (128 * 1024) < n) withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { onProgress(total, if (declared > 0) offset + declared else -1L) }
                 }
                 output.fd.sync()
             }
@@ -675,29 +675,50 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         loading = true
         message = "Connexion à la source TV…"
         scope.launch {
-            runCatching { downloadPlaylist(clean) }
-                .onSuccess { result ->
+            try {
+                val file = downloadPlaylistToCache(context, clean) { received, total ->
+                    val receivedMb = received / (1024.0 * 1024.0)
+                    message = if (total > 0L) {
+                        "Téléchargement : %.1f / %.1f Mo…".format(Locale.ROOT, receivedMb, total / (1024.0 * 1024.0))
+                    } else "Téléchargement : %.1f Mo…".format(Locale.ROOT, receivedMb)
+                }
+                var imported = 0
+                val importedTotal = parsePlaylistFileInBatches(file) { batch ->
                     val attributed = if (sourceLabel == "IPTV-ORG") {
-                        runCatching { enrichIptvOrgChannels(result) }.getOrElse { error ->
-                            message = "Flux importés, mais métadonnées officielles indisponibles : ${error.message ?: "erreur réseau"}"
-                            result.map { it.copy(source = sourceLabel) }
+                        runCatching { enrichIptvOrgChannels(batch) }.getOrElse {
+                            batch.map { it.copy(source = sourceLabel) }
                         }
                     } else {
-                        result.map { it.copy(source = sourceLabel, group = it.group.ifBlank { "Chaînes" }) }
+                        batch.map { it.copy(source = sourceLabel, group = it.group.ifBlank { "Chaînes" }) }
                     }
-                    val totalChannels = mergeChannels(attributed)
-                    playlistUrl = clean
-                    LiveTvStore.save(context, mapOf("playlist" to clean))
-                    val identifiedCountries = attributed.count { it.countryCode.isNotBlank() }
-                    val identifiedCategories = attributed.count { it.categoryNames.isNotEmpty() }
-                    val unlinkedMetadata = if (sourceLabel == "IPTV-ORG") attributed.count { it.countryCode.isBlank() || it.categoryNames.isEmpty() } else 0
-                    message = "${result.size} chaîne(s) importée(s) depuis $sourceLabel · $totalChannels au total. Pays identifiés : $identifiedCountries · chaînes avec catégories : $identifiedCategories" +
-                        if (unlinkedMetadata > 0) " · $unlinkedMetadata sans correspondance complète dans le référentiel officiel." else "."
+                    val snapshot = withContext(Dispatchers.Main.immediate) {
+                        mergeLiveChannels(channels, attributed).take(10_000).also { channels = it }
+                    }
+                    val revision = LiveTvStore.nextRevision("library_channels")
+                    withContext(Dispatchers.IO) {
+                        LiveTvStore.writeChannels(context, "library_channels", revision, snapshot)
+                    }
+                    imported += attributed.size
+                    withContext(Dispatchers.Main.immediate) {
+                        message = "Import progressif : $imported chaîne(s) traitée(s), ${snapshot.size} dans la bibliothèque…"
+                    }
                 }
-                .onFailure { error ->
-                    message = error.message ?: "Impossible de charger la playlist."
-                }
-            loading = false
+                file.delete()
+                java.io.File(file.parentFile, file.name.removeSuffix(".part") + ".meta").delete()
+                playlistUrl = clean
+                LiveTvStore.save(context, mapOf("playlist" to clean))
+                message = "$importedTotal chaîne(s) importée(s) depuis $sourceLabel · ${channels.size} au total. Votre bibliothèque existante a été conservée."
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                val partial = context.cacheDir.listFiles()?.any {
+                    it.name.startsWith("aptv_playlist_") && it.name.endsWith(".part") && it.length() > 0L
+                } == true
+                message = (error.message ?: "Impossible de charger la playlist.") +
+                    if (partial) " Les données partielles sont conservées : relancez la même adresse pour reprendre si le serveur accepte HTTP Range." else ""
+            } finally {
+                loading = false
+            }
         }
     }
 
