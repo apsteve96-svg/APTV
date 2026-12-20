@@ -1,0 +1,43 @@
+package com.aptv.app.data
+
+import com.aptv.app.ui.LiveChannel
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class TvCatalogueRoomRegressionTest {
+    private val context = RuntimeEnvironment.getApplication()
+
+    @Test fun roomTransactionsReplaceLibrariesAndBackupRestoresAllMetadata() {
+        val prefs = context.getSharedPreferences("aptv_live_tv", 0)
+        prefs.edit().clear().commit()
+        val channel = LiveChannel(
+            name = "Benin TV", url = "https://cdn.example/bj.m3u8",
+            group = "Actualités", tvgId = "benin.tv", source = "IPTV-ORG",
+            countryCode = "BJ", countryName = "Bénin", regionNames = listOf("Afrique"),
+            categoryNames = listOf("News"), languageCodes = listOf("fra")
+        )
+        TvCatalogueRepository.write(context, "library_channels", listOf(channel))
+        TvCatalogueRepository.write(context, "library_favorites", listOf(channel))
+        prefs.edit().putString("library_playlists", """[{"name":"Afrique","url":"https://example.org/list.m3u"}]""").commit()
+
+        val backup = TvCatalogueRepository.exportBackup(context)
+        assertTrue(backup.contains("aptv-tv-backup"))
+
+        TvCatalogueRepository.write(context, "library_channels", emptyList())
+        TvCatalogueRepository.write(context, "library_favorites", emptyList())
+        assertTrue(TvCatalogueRepository.read(context, "library_channels").isEmpty())
+
+        val restored = TvCatalogueRepository.restoreBackup(context, backup)
+        assertEquals(2, restored)
+        assertEquals(listOf(channel), TvCatalogueRepository.read(context, "library_channels"))
+        assertEquals(listOf(channel), TvCatalogueRepository.read(context, "library_favorites"))
+        assertTrue(prefs.getString("library_playlists", "").orEmpty().contains("Afrique"))
+    }
+}
