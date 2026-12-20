@@ -632,10 +632,10 @@ internal suspend fun probeChannelAvailability(address: String): String = withCon
         var code = request("HEAD")
         if (code == 405 || code == 501) code = request("GET")
         when {
-            code in 200..399 -> "Accessible"
-            code == 404 || code == 410 -> "Hors ligne"
-            code == 401 || code == 403 -> "Protégé / accès refusé"
-            else -> "À vérifier"
+            code in 200..399 -> "available"
+            code == 404 || code == 410 -> "offline"
+            code == 401 || code == 403 -> "protected"
+            else -> "check_status"
         }
     }.getOrDefault("À vérifier")
 }
@@ -1250,7 +1250,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     },
                     enabled = !checkingAvailability && filteredChannels.isNotEmpty()
                 ) {
-                    Text(if (checkingAvailability) "Vérification…" else "Vérifier disponibilité (20 premières)")
+                    Text(if (checkingAvailability) "…" else tr(language, "availability_probe"))
                 }
                 if (availability.isNotEmpty()) {
                     Text("${availability.values.count { it == "Accessible" }} accessibles · ${availability.values.count { it == "Hors ligne" }} hors ligne",
@@ -1297,7 +1297,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                                 Modifier.weight(1f)
                                     .border(if (channelFocused) 2.dp else 0.dp, if (channelFocused) Color(0xFF19D4C5) else Color.Transparent, RoundedCornerShape(8.dp))
                                     .onFocusChanged { channelFocused = it.isFocused }
-                                    .semantics { contentDescription = "Lire ${channel.name}"; role = Role.Button }
+                                    .semantics { contentDescription = "${tr(language, "play_channel")} : ${channel.name}"; role = Role.Button }
                                     .clickable { play(channel) }
                                     .padding(6.dp)
                             ) {
@@ -1313,7 +1313,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                                     color = Color(0xFF9AA8BB), fontSize = if (tvMode) 13.sp else 11.sp
                                 )
                                 availability[channel.url]?.let { status ->
-                                    Text("Disponibilité : $status", color = when (status) {
+                                    Text("${tr(language, "availability_label")} : ${tr(language, status)}", color = when (status) {
                                         "Accessible" -> Color(0xFF80CBC4)
                                         "Hors ligne" -> Color(0xFFFF8A80)
                                         else -> Color(0xFFFFD166)
@@ -1323,7 +1323,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                             TextButton(
                                 onClick = { toggleFavorite(channel) },
                                 modifier = Modifier.semantics {
-                                    contentDescription = if (isFavorite) "Retirer ${channel.name} des favoris" else "Ajouter ${channel.name} aux favoris"
+                                    contentDescription = "${tr(language, if (isFavorite) "remove_favorite" else "add_favorite")} : ${channel.name}"
                                     role = Role.Button
                                 }
                             ) {
