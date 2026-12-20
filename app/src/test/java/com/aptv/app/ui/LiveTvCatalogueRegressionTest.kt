@@ -154,7 +154,6 @@ class LiveTvCatalogueRegressionTest {
         assertEquals(listOf(channelB), LiveTvStore.readChannels(context, "library_favorites"))
     }
 
-}
     @Test fun streamingPlaylistParserEmitsBoundedBatches() = kotlinx.coroutines.runBlocking {
         val file = java.io.File(context.cacheDir, "large-playlist-test.m3u")
         file.bufferedWriter().use { writer ->
