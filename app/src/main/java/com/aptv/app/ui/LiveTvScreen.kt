@@ -586,6 +586,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                 .onSuccess { result ->
                     if (requestToken == loadToken) {
                         channels = result
+                        LiveTvStore.writeChannels(context, "library_current_channels", result)
                         reachableDirectStreams = null
                         checkingStreams = true
                         scope.launch {
