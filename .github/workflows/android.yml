@@ -59,11 +59,13 @@ jobs:
           APTV_KS_PASS: ${{ secrets.APTV_KS_PASS }}
         run: gradle --no-daemon :app:assembleDebug
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      # Publish the APK as an individual file, not a ZIP archive.
+      - name: Upload APK (direct file)
+        uses: actions/upload-artifact@v7
         with:
-          name: APTV-debug
+          name: app-debug.apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          archive: false
+          retention-days: 30
 
 # Build validation also runs for fix/** branches.
-
