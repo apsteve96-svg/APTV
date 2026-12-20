@@ -3,6 +3,8 @@ package com.aptv.app.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import org.json.JSONArray
 import org.json.JSONObject
 import androidx.compose.foundation.background
@@ -163,9 +165,11 @@ private fun isBrowserOnlyStream(address: String): Boolean {
     val uri = runCatching { Uri.parse(address) }.getOrNull() ?: return true
     val host = uri.host.orEmpty().lowercase(Locale.ROOT)
     val path = uri.path.orEmpty().lowercase(Locale.ROOT)
-    return host == "youtu.be" || host.endsWith("youtube.com") ||
-        host.endsWith("youtube-nocookie.com") || host.endsWith("twitch.tv") ||
-        host.endsWith("dailymotion.com") || host.endsWith("facebook.com") ||
+    return host == "youtu.be" || host == "youtube.com" || host.endsWith(".youtube.com") ||
+        host == "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com") ||
+        host == "twitch.tv" || host.endsWith(".twitch.tv") ||
+        host == "dailymotion.com" || host.endsWith(".dailymotion.com") ||
+        host == "facebook.com" || host.endsWith(".facebook.com") ||
         path.endsWith(".html") || path.endsWith(".htm")
 }
 
@@ -361,6 +365,47 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         }
     }
 
+    val playlistPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            loadToken += 1
+            val requestToken = loadToken
+            loading = true
+            message = "Importation de la playlist locale…"
+            scope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = java.io.ByteArrayOutputStream()
+                            val buffer = ByteArray(8192)
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                if (total > 12 * 1024 * 1024) error("Le fichier dépasse la limite de 12 Mo.")
+                                output.write(buffer, 0, count)
+                            }
+                            output.toByteArray()
+                        } ?: error("Impossible de lire ce fichier.")
+                        val parsed = parseM3u(bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF"))
+                        if (parsed.isEmpty()) error("Aucune chaîne M3U valide trouvée dans ce fichier.")
+                        parsed
+                    }
+                }.onSuccess { result ->
+                    if (requestToken == loadToken) {
+                        channels = result
+                        selectedGroup = "Toutes"
+                        libraryTab = "Toutes"
+                        sourceMode = "Personnel"
+                        message = "${result.size} chaîne(s) importée(s) depuis le fichier."
+                    }
+                }.onFailure { error ->
+                    if (requestToken == loadToken) message = error.message ?: "Échec de l’importation."
+                }
+                if (requestToken == loadToken) loading = false
+            }
+        }
+    }
     fun play(channel: LiveChannel) {
         if (channel.browserOnly) {
             runCatching {
@@ -441,7 +486,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                                 playlistUrl = url
                                 load(url)
                             }
-                        }, enabled = !loading && sourceMode in setOf("Famelack", "IPTV-ORG")) {
+                        }, enabled = !loading && (sourceMode == "IPTV-ORG" || (sourceMode == "Famelack" && code.length == 2))) {
                             Text(country, color = Color(0xFF19D4C5), fontSize = 11.sp)
                         }
                     }
@@ -478,6 +523,16 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     if (loading) CircularProgressIndicator()
                     else Text(tr(language, "load_channels"))
                 }
+                Button(
+                    onClick = {
+                        playlistPicker.launch(arrayOf(
+                            "application/x-mpegURL", "audio/x-mpegurl",
+                            "application/vnd.apple.mpegurl", "text/plain", "application/octet-stream"
+                        ))
+                    },
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Importer un fichier M3U / M3U8 depuis le téléphone") }
                 OutlinedTextField(
                     value = playlistName,
                     onValueChange = { playlistName = it },
