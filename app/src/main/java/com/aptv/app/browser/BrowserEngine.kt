@@ -10,6 +10,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.os.Message
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 
 data class BrowserWindowInfo(val id: Int, val title: String, val url: String)
 
@@ -29,6 +31,8 @@ class BrowserEngine(
     private val popupViews = linkedMapOf<Int, WebView>()
     private var nextPopupId = 1
     private var activePopupId: Int? = null
+
+    private companion object { const val MAX_POPUP_WINDOWS = 4 }
     val webView: WebView = createWebView(context)
 
     fun activeWebView(): WebView = activePopupId?.let { popupViews[it] } ?: webView
@@ -97,9 +101,10 @@ class BrowserEngine(
             settings.allowContentAccess = false
             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) settings.safeBrowsingEnabled = true
-            addJavascriptInterface(bridge, "APTVBridge")
+            installSecureBridge(this)
             webChromeClient = object : WebChromeClient() {
                 override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message?): Boolean {
+                    if (!isUserGesture || popupViews.size >= MAX_POPUP_WINDOWS) return false
                     return createPopupWindow(context, resultMsg)
                 }
 
@@ -246,6 +251,18 @@ class BrowserEngine(
         }
     }
 
+    /**
+     * The wildcard only enables delivery to the listener. The bridge independently
+     * validates the sender origin and rejects every subframe.
+     */
+    private fun installSecureBridge(view: WebView) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) return
+        WebViewCompat.addWebMessageListener(view, "APTVBridge", setOf("*")) {
+                sourceView, message, sourceOrigin, isMainFrame, _ ->
+            bridge.onWebMessage(sourceView.url, message.data, sourceOrigin, isMainFrame)
+        }
+    }
+
     private fun notifyNavigation(view: WebView?) {
         onNavigationChanged(
             view?.canGoBack() == true,
@@ -258,78 +275,53 @@ class BrowserEngine(
             (function() {
                 if (window.__aptvObserverInstalled) return;
                 window.__aptvObserverInstalled = true;
-
+                var seen = new Set(), scanTimer = 0, lastScan = 0;
+                function sendVideo(url, mime) {
+                    if (!url || !window.APTVBridge || typeof window.APTVBridge.postMessage !== 'function' || seen.has(url)) return;
+                    if (seen.size >= 1800) { var first = seen.values().next(); if (!first.done) seen.delete(first.value); }
+                    seen.add(url);
+                    try {
+                        window.APTVBridge.postMessage(JSON.stringify({
+                            type: 'video', url: String(url),
+                            title: document.title || 'Vidéo détectée', mimeType: mime || ''
+                        }));
+                    } catch (_) {}
+                }
                 function inspectVideo(video) {
-                    if (!video) return;
-
-                    var sources = [];
-
-                    if (video.currentSrc) sources.push(video.currentSrc);
-                    if (video.src) sources.push(video.src);
-
-                    var children = video.querySelectorAll('source');
-
-                    for (var i = 0; i < children.length; i++) {
-                        if (children[i].src) {
-                            sources.push(children[i].src);
-                        }
-                    }
-
-                    sources.forEach(function(url) {
-                        if (!url || !window.APTVBridge) return;
-
-                        window.APTVBridge.onVideoFound(
-                            url,
-                            document.title || 'Vidéo détectée',
-                            video.getAttribute('type') || ''
-                        );
-                    });
+                    if (!video || video.tagName !== 'VIDEO') return;
+                    if (video.currentSrc) sendVideo(video.currentSrc, video.getAttribute('type') || '');
+                    if (video.src) sendVideo(video.src, video.getAttribute('type') || '');
+                    var sources = video.querySelectorAll('source');
+                    for (var i = 0; i < sources.length && i < 16; i++)
+                        if (sources[i].src) sendVideo(sources[i].src, sources[i].type || '');
                 }
-
                 function scanVideos() {
-                    document.querySelectorAll('video').forEach(inspectVideo);
-
-                    var resources =
-                        performance.getEntriesByType('resource');
-
-                    resources.forEach(function(resource) {
-                        var url = resource.name || '';
-
-                        if (/\.m3u8(?:$|\?)/i.test(url) ||
-                            /\.mpd(?:$|\?)/i.test(url) ||
-                            /\.(mp4|webm|m4v|mov)(?:$|\?)/i.test(url)) {
-
-                            window.APTVBridge.onVideoFound(
-                                url,
-                                document.title || 'Vidéo détectée',
-                                ''
-                            );
-                        }
+                    lastScan = Date.now();
+                    var videos = document.querySelectorAll('video');
+                    for (var i = 0; i < videos.length && i < 100; i++) inspectVideo(videos[i]);
+                    var resources = performance.getEntriesByType('resource');
+                    for (var j = Math.max(0, resources.length - 1000); j < resources.length; j++) {
+                        var url = resources[j].name || '';
+                        if (/\.m3u8(?:$|[?#])/i.test(url) || /\.mpd(?:$|[?#])/i.test(url) ||
+                            /\.(mp4|webm|m4v|mov)(?:$|[?#])/i.test(url)) sendVideo(url, '');
+                    }
+                }
+                function scheduleScan() {
+                    if (scanTimer) return;
+                    scanTimer = setTimeout(function() { scanTimer = 0; scanVideos(); },
+                        Math.max(250, 650 - (Date.now() - lastScan)));
+                }
+                scanVideos();
+                if (document.documentElement) {
+                    new MutationObserver(scheduleScan).observe(document.documentElement, {
+                        childList: true, subtree: true, attributes: true, attributeFilter: ['src']
                     });
                 }
-
-                scanVideos();
-
-                var observer = new MutationObserver(function() {
-                    scanVideos();
-                });
-
-                observer.observe(document.documentElement, {
-                    childList: true,
-                    subtree: true,
-                    attributes: true,
-                    attributeFilter: ['src']
-                });
-
                 document.addEventListener('loadedmetadata', function(event) {
-                    if (event.target &&
-                        event.target.tagName === 'VIDEO') {
-                        inspectVideo(event.target);
-                    }
+                    if (event.target && event.target.tagName === 'VIDEO') inspectVideo(event.target);
                 }, true);
             })();
         """.trimIndent()
-
         view?.evaluateJavascript(script, null)
     }
 
