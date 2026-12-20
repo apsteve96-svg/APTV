@@ -14,13 +14,13 @@ import androidx.mediarouter.app.MediaRouteButton
  * The application initializes CastRuntime before this view is shown.
  */
 @Composable
-fun AptvCastRouteButton(modifier: Modifier = Modifier) {
+fun AptvCastRouteButton(modifier: Modifier = Modifier, contentDescription: String = "Cast to a device") {
     val context = LocalContext.current
     AndroidView(
         modifier = modifier.size(48.dp),
         factory = { viewContext ->
             MediaRouteButton(viewContext).apply {
-                contentDescription = "Caster vers un appareil"
+                this.contentDescription = contentDescription
                 MediaRouteButtonFactory.setUpMediaRouteButton(viewContext, this)
             }
         }
