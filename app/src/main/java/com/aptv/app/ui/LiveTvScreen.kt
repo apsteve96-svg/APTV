@@ -224,6 +224,52 @@ private object LiveTvStore {
     }
 }
 
+private fun canonicalStreamUrl(raw: String): String {
+    val value = raw.trim()
+    return runCatching {
+        val uri = Uri.parse(value)
+        val scheme = uri.scheme.orEmpty().lowercase(Locale.ROOT)
+        val host = uri.host.orEmpty().lowercase(Locale.ROOT)
+        val port = when {
+            scheme == "http" && uri.port == 80 -> -1
+            scheme == "https" && uri.port == 443 -> -1
+            else -> uri.port
+        }
+        Uri.Builder().scheme(scheme).encodedAuthority(host + if (port >= 0) ":$port" else "")
+            .encodedPath(uri.encodedPath ?: "").encodedQuery(uri.encodedQuery).build().toString()
+    }.getOrDefault(value.substringBefore("#"))
+}
+
+private fun channelNameKey(name: String): String =
+    java.text.Normalizer.normalize(name.trim(), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "")
+        .lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), " ").trim()
+
+/** Identical stream URLs collapse into one entry; same-name channels with different URLs remain selectable. */
+private fun smartDeduplicateChannels(input: List<LiveChannel>): List<LiveChannel> {
+    val byUrl = LinkedHashMap<String, LiveChannel>()
+    input.forEach { channel ->
+        val key = canonicalStreamUrl(channel.url)
+        val previous = byUrl[key]
+        byUrl[key] = if (previous == null) channel.copy(url = channel.url.trim()) else previous.copy(
+            name = previous.name.ifBlank { channel.name },
+            group = previous.group.ifBlank { channel.group },
+            tvgId = previous.tvgId.ifBlank { channel.tvgId },
+            browserOnly = previous.browserOnly || channel.browserOnly
+        )
+    }
+    val unique = byUrl.values.toList()
+    val counts = unique.groupingBy { channelNameKey(it.name) }.eachCount()
+    return unique.map { channel ->
+        val key = channelNameKey(channel.name)
+        if (key.isBlank() || (counts[key] ?: 0) < 2) channel else {
+            val qualifier = channel.group.trim().takeIf { it.isNotBlank() && !it.equals("Chaînes", true) }
+                ?: Uri.parse(channel.url).host.orEmpty().ifBlank { "Autre flux" }
+            channel.copy(name = "${channel.name} · ${qualifier}")
+        }
+    }
+}
+
 private fun parseM3u(content: String): List<LiveChannel> {
     val channels = mutableListOf<LiveChannel>()
     var pendingName = ""
@@ -252,7 +298,7 @@ private fun parseM3u(content: String): List<LiveChannel> {
             pendingTvgId = ""
         }
     }
-    return channels.distinctBy { it.url }
+    return smartDeduplicateChannels(channels)
 }
 
 private fun isBrowserOnlyStream(address: String): Boolean {
@@ -279,7 +325,7 @@ private fun parseFamelackJson(content: String, countryCode: String): List<LiveCh
             .firstOrNull { it.startsWith("https://", true) || it.startsWith("http://", true) } ?: continue
         channels += LiveChannel(name, stream, "Famelack · ${countryCode.uppercase(Locale.ROOT)}", item.optString("nanoid"), isBrowserOnlyStream(stream))
     }
-    return channels.distinctBy { it.url }
+    return smartDeduplicateChannels(channels)
 }
 
 private suspend fun downloadFamelackCountry(countryCode: String): List<LiveChannel> = withContext(Dispatchers.IO) {
