@@ -80,6 +80,47 @@ internal data class LiveChannel(
 )
 internal data class SavedTvPlaylist(val name: String, val url: String)
 
+internal data class ChannelSearchEntry(
+    val channel: LiveChannel,
+    val normalizedText: String,
+    val normalizedGroups: Set<String>
+)
+
+internal fun buildChannelSearchIndex(channels: List<LiveChannel>): List<ChannelSearchEntry> =
+    channels.map { channel ->
+        val searchable = buildList {
+            add(channel.name)
+            add(channel.group)
+            add(channel.tvgId)
+            add(channel.source)
+            add(channel.countryName)
+            add(channel.countryCode)
+            addAll(channel.regionNames)
+            addAll(channel.categoryNames)
+            addAll(channel.languageCodes)
+        }.joinToString(" ").lowercase(Locale.ROOT)
+        ChannelSearchEntry(
+            channel = channel,
+            normalizedText = searchable,
+            normalizedGroups = (channel.categoryNames.ifEmpty { listOf(channel.group) })
+                .map { it.lowercase(Locale.ROOT) }.toSet()
+        )
+    }
+
+internal fun searchChannelIndex(
+    index: List<ChannelSearchEntry>,
+    query: String,
+    selectedGroup: String = "Toutes"
+): List<LiveChannel> {
+    val normalizedQuery = query.trim().lowercase(Locale.ROOT)
+    val group = selectedGroup.lowercase(Locale.ROOT)
+    return index.asSequence().filter { entry ->
+        (selectedGroup == "Toutes" || group in entry.normalizedGroups) &&
+            (normalizedQuery.isBlank() || entry.normalizedText.contains(normalizedQuery))
+    }.map { it.channel }.toList()
+}
+
+
 internal fun mergeLiveChannels(existingChannels: List<LiveChannel>, incoming: List<LiveChannel>): List<LiveChannel> {
     val existing = existingChannels.associateBy { it.url }
     return (existingChannels + incoming).groupBy { it.url }.map { (_, versions) ->
@@ -455,25 +496,18 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         "Historique" -> recent
         else -> channels
     }
-    // Build a normalized search index off the UI thread. A short debounce avoids
-    // rescanning thousands of records for every intermediate keystroke.
-    LaunchedEffect(channels, favorites, recent, libraryTab, search, selectedGroup) {
-        delay(120)
-        val source = libraryChannels
-        val query = search.trim().lowercase(Locale.ROOT)
+    // Normalize searchable fields once per library revision, not on every keystroke.
+    val searchIndex = remember(channels, favorites, recent, libraryTab) {
+        buildChannelSearchIndex(libraryChannels)
+    }
+    LaunchedEffect(searchIndex, search, selectedGroup, libraryTab) {
+        delay(100)
         filteredChannels = withContext(Dispatchers.Default) {
-            source.filter { channel ->
-                val groupMatches = libraryTab != "Toutes" || selectedGroup == "Toutes" ||
-                    (if (channel.categoryNames.isNotEmpty()) selectedGroup in channel.categoryNames else channel.group == selectedGroup)
-                val queryMatches = query.isBlank() ||
-                    channel.name.lowercase(Locale.ROOT).contains(query) ||
-                    channel.countryName.lowercase(Locale.ROOT).contains(query) ||
-                    channel.countryCode.lowercase(Locale.ROOT).contains(query) ||
-                    channel.categoryNames.any { it.lowercase(Locale.ROOT).contains(query) } ||
-                    channel.regionNames.any { it.lowercase(Locale.ROOT).contains(query) } ||
-                    channel.languageCodes.any { it.lowercase(Locale.ROOT).contains(query) }
-                groupMatches && queryMatches
-            }
+            searchChannelIndex(
+                searchIndex,
+                search,
+                if (libraryTab == "Toutes") selectedGroup else "Toutes"
+            )
         }
         displayLimit = 100
     }
@@ -481,15 +515,17 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         favorites = if (favorites.any { it.url == channel.url }) favorites.filterNot { it.url == channel.url }
             else (listOf(channel) + favorites).take(500)
         val savedFavorites = favorites
+        val revision = LiveTvStore.nextRevision("library_favorites")
         scope.launch(Dispatchers.IO) {
-            LiveTvStore.writeChannels(context, "library_favorites", savedFavorites)
+            LiveTvStore.writeChannels(context, "library_favorites", revision, savedFavorites)
         }
     }
     fun recordRecent(channel: LiveChannel) {
         recent = (listOf(channel) + recent.filterNot { it.url == channel.url }).take(50)
         val savedRecent = recent
+        val revision = LiveTvStore.nextRevision("library_recent")
         scope.launch(Dispatchers.IO) {
-            LiveTvStore.writeChannels(context, "library_recent", savedRecent)
+            LiveTvStore.writeChannels(context, "library_recent", revision, savedRecent)
         }
     }
 
