@@ -421,6 +421,131 @@ private suspend fun downloadFamelackCountry(countryCode: String): List<LiveChann
         }
     }
 
+
+/** Resumable app-private download using HTTP Range/If-Range when supported. */
+private suspend fun downloadPlaylistToCache(
+    context: Context, address: String, onProgress: (Long, Long) -> Unit
+): java.io.File = withContext(Dispatchers.IO) {
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(address.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+    val part = java.io.File(context.cacheDir, "aptv_playlist_$digest.part")
+    val metadata = java.io.File(context.cacheDir, "aptv_playlist_$digest.meta")
+    val maxBytes = 12L * 1024 * 1024
+    var offset = if (part.isFile) part.length() else 0L
+    if (offset > maxBytes) { part.delete(); offset = 0L }
+    val validators = runCatching { metadata.readLines() }.getOrDefault(emptyList())
+    val validator = validators.firstOrNull().orEmpty().ifBlank { validators.getOrNull(1).orEmpty() }
+    val connection = URL(address).openConnection() as HttpURLConnection
+    try {
+        connection.connectTimeout = 12_000
+        connection.readTimeout = 25_000
+        connection.instanceFollowRedirects = true
+        connection.setRequestProperty("User-Agent", "APTV/3.0 Android")
+        if (offset > 0L) {
+            connection.setRequestProperty("Range", "bytes=$offset-")
+            if (validator.isNotBlank()) connection.setRequestProperty("If-Range", validator)
+        }
+        val code = connection.responseCode
+        if (code == 416) {
+            part.delete(); metadata.delete()
+            error("La reprise du téléchargement a expiré. Relancez le chargement.")
+        }
+        if (code !in 200..299) error("Le serveur a répondu HTTP $code.")
+        val append = offset > 0L && code == HttpURLConnection.HTTP_PARTIAL
+        if (append) {
+            val range = connection.getHeaderField("Content-Range").orEmpty()
+            val rangeStart = Regex("^bytes (\\d+)-", RegexOption.IGNORE_CASE)
+                .find(range)?.groupValues?.getOrNull(1)?.toLongOrNull()
+            if (rangeStart != offset) {
+                part.delete()
+                error("La plage de reprise renvoyée par le serveur est incohérente. Relancez le chargement.")
+            }
+        } else {
+            offset = 0L
+            part.delete()
+        }
+        metadata.writeText(connection.getHeaderField("ETag").orEmpty() + "\\n" + connection.getHeaderField("Last-Modified").orEmpty())
+        val declared = connection.contentLengthLong
+        if (declared > maxBytes || offset + declared > maxBytes) {
+            part.delete()
+            error("La playlist dépasse la limite de 12 Mo.")
+        }
+        var total = offset
+        connection.inputStream.use { input ->
+            java.io.FileOutputStream(part, append).use { output ->
+                val buffer = ByteArray(16 * 1024)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    total += n
+                    if (total > maxBytes) error("La playlist dépasse la limite de 12 Mo.")
+                    output.write(buffer, 0, n)
+                    if (total % (128 * 1024) < n) onProgress(total, if (declared > 0) offset + declared else -1L)
+                }
+                output.fd.sync()
+            }
+        }
+        if (part.length() == 0L) error("La playlist téléchargée est vide.")
+        val firstLine = part.bufferedReader(Charsets.UTF_8).use { it.readLine().orEmpty() }.trimStart()
+        if (firstLine.startsWith("<!doctype html", true) || firstLine.startsWith("<html", true)) {
+            part.delete()
+            error("Le serveur a renvoyé une page Web au lieu d'une playlist M3U.")
+        }
+        part
+    } finally { connection.disconnect() }
+}
+
+/** Parses a completed M3U file and commits bounded batches progressively. */
+private suspend fun parsePlaylistFileInBatches(
+    file: java.io.File,
+    onBatch: suspend (List<LiveChannel>) -> Unit
+): Int = withContext(Dispatchers.IO) {
+    var pendingName = ""
+    var pendingGroup = "Chaînes"
+    var pendingTvgId = ""
+    var count = 0
+    val batch = ArrayList<LiveChannel>(250)
+    val seen = HashSet<String>()
+    file.bufferedReader(Charsets.UTF_8).useLines { lines ->
+        lines.take(300_000).forEach { raw ->
+            val line = raw.trim()
+            if (line.startsWith("#EXTINF", true)) {
+                val metadata = line.substringAfter("#EXTINF:", "")
+                pendingName = metadata.substringAfterLast(",", "").trim()
+                    .ifBlank { metadata.substringAfter("tvg-name=\"", "").substringBefore("\"") }
+                    .ifBlank { "Chaîne ${count + batch.size + 1}" }
+                pendingGroup = Regex("group-title=\"([^\"]*)\"").find(metadata)
+                    ?.groupValues?.getOrNull(1)?.ifBlank { "Chaînes" } ?: "Chaînes"
+                pendingTvgId = Regex("tvg-id=\"([^\"]*)\"").find(metadata)
+                    ?.groupValues?.getOrNull(1).orEmpty()
+            } else if (line.isNotBlank() && !line.startsWith("#") &&
+                (line.startsWith("http://", true) || line.startsWith("https://", true))) {
+                if (count + batch.size < 10_000 && seen.add(line)) {
+                    batch += LiveChannel(
+                        pendingName.ifBlank { "Chaîne ${count + batch.size + 1}" },
+                        line, pendingGroup, pendingTvgId
+                    )
+                }
+                pendingName = ""; pendingGroup = "Chaînes"; pendingTvgId = ""
+                if (batch.size >= 250) {
+                    val ready = batch.toList()
+                    count += ready.size
+                    batch.clear()
+                    onBatch(ready)
+                }
+            }
+        }
+    }
+    if (batch.isNotEmpty()) {
+        val ready = batch.toList()
+        count += ready.size
+        onBatch(ready)
+    }
+    if (count == 0) error("Aucune chaîne M3U valide trouvée dans cette liste.")
+    count
+}
+
 private suspend fun downloadPlaylist(address: String): List<LiveChannel> =
     withContext(Dispatchers.IO) {
         val connection = URL(address).openConnection() as HttpURLConnection
