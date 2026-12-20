@@ -498,7 +498,7 @@ private suspend fun downloadPlaylistToCache(
             }
         }
         if (part.length() == 0L) error("La playlist téléchargée est vide.")
-        metadata.appendText("COMPLETE:${part.length()}\\n")
+        metadata.appendText("COMPLETE:${part.length()}\n")
         val firstLine = part.bufferedReader(Charsets.UTF_8).use { it.readLine().orEmpty() }.trimStart()
         if (firstLine.startsWith("<!doctype html", true) || firstLine.startsWith("<html", true)) {
             part.delete()
