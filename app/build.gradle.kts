@@ -53,7 +53,7 @@ dependencies {
     implementation("androidx.webkit:webkit:1.15.0")
     implementation("androidx.room:room-runtime:2.8.4")
     implementation("androidx.room:room-ktx:2.8.4")
-    kapt("androidx.room:room-compiler:2.8.4")
+    add("kapt", "androidx.room:room-compiler:2.8.4")
 
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")
     implementation(composeBom)
