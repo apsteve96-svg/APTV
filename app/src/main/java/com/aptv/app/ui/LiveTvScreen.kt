@@ -330,10 +330,21 @@ private fun parseFamelackJson(content: String, countryCode: String): List<LiveCh
         val item = array.optJSONObject(index) ?: continue
         val name = item.optString("name").trim().ifBlank { "Chaîne ${index + 1}" }
         val sources = item.optJSONObject("sources")?.optJSONArray("streams") ?: continue
-        val stream = (0 until sources.length()).asSequence()
-            .mapNotNull { sources.optString(it).trim().takeIf(String::isNotBlank) }
-            .firstOrNull { it.startsWith("https://", true) || it.startsWith("http://", true) } ?: continue
-        channels += LiveChannel(name, stream, "Famelack · ${countryCode.uppercase(Locale.ROOT)}", item.optString("nanoid"), isBrowserOnlyStream(stream))
+        val streams = (0 until sources.length()).mapNotNull { streamIndex ->
+            sources.optString(streamIndex).trim()
+                .takeIf { it.startsWith("https://", true) || it.startsWith("http://", true) }
+                ?.let { streamUrl -> streamIndex to streamUrl }
+        }
+        // Keep every distinct stream variant published for this channel, not only the first one.
+        streams.forEachIndexed { variantIndex, (_, streamUrl) ->
+            channels += LiveChannel(
+                name = name,
+                url = streamUrl,
+                group = "Famelack · ${countryCode.uppercase(Locale.ROOT)} · Flux ${variantIndex + 1}",
+                tvgId = item.optString("nanoid"),
+                browserOnly = isBrowserOnlyStream(streamUrl)
+            )
+        }
     }
     return smartDeduplicateChannels(channels)
 }
