@@ -155,6 +155,14 @@ private fun parseM3u(content: String): List<LiveChannel> {
     return channels.distinctBy { it.url }
 }
 
+private fun isDirectFamelackStream(address: String): Boolean {
+    val parsed = runCatching { URL(address) }.getOrNull() ?: return false
+    if (!parsed.protocol.equals("https", true) && !parsed.protocol.equals("http", true)) return false
+    val host = parsed.host.lowercase(Locale.ROOT)
+    val webPlayerHosts = listOf("youtube.com", "youtube-nocookie.com", "youtu.be", "vimeo.com", "twitch.tv")
+    return webPlayerHosts.none { host == it || host.endsWith(".$it") }
+}
+
 private fun parseFamelackJson(content: String, countryCode: String): List<LiveChannel> {
     val channels = mutableListOf<LiveChannel>()
     val array = JSONArray(content)
@@ -164,7 +172,7 @@ private fun parseFamelackJson(content: String, countryCode: String): List<LiveCh
         val streams = item.optJSONObject("sources")?.optJSONArray("streams") ?: continue
         for (streamIndex in 0 until streams.length()) {
             val streamUrl = streams.optString(streamIndex).trim()
-            if (!streamUrl.startsWith("https://", true) && !streamUrl.startsWith("http://", true)) continue
+            if (!isDirectFamelackStream(streamUrl)) continue
             channels += LiveChannel(
                 name = name,
                 url = streamUrl,
