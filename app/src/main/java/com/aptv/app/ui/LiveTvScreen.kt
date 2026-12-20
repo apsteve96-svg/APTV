@@ -721,16 +721,35 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF070B16)).verticalScroll(rememberScrollState()).padding(if (tvMode) 32.dp else 16.dp),
-        verticalArrangement = Arrangement.spacedBy(if (tvMode) 18.dp else 12.dp)
+        modifier = Modifier.fillMaxSize()
+            .background(Color(0xFF070B16))
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = if (tvMode) 32.dp else 16.dp, vertical = if (tvMode) 28.dp else 18.dp),
+        verticalArrangement = Arrangement.spacedBy(if (tvMode) 18.dp else 14.dp)
     ) {
-        Text(tr(language, "live_tv_title"), color = Color(0xFF19D4C5), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Text(tr(language, "internet_tv"), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Accédez aux flux publics disponibles sur Internet. La disponibilité dépend du diffuseur et du pays ; certaines chaînes peuvent être géobloquées ou momentanément hors ligne.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF14233B)),
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            Column(
+                Modifier.fillMaxWidth().padding(if (tvMode) 24.dp else 18.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text(tr(language, "live_tv_title").uppercase(Locale.ROOT), color = Color(0xFF19D4C5), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(tr(language, "internet_tv"), color = Color.White, fontSize = if (tvMode) 27.sp else 23.sp, fontWeight = FontWeight.ExtraBold)
+                Text(
+                    "Retrouvez vos chaînes, vos favoris et vos sources au même endroit. La disponibilité dépend du diffuseur et du pays.",
+                    color = Color(0xFFB4C1D3), fontSize = if (tvMode) 13.sp else 12.sp
+                )
+            }
+        }
 
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121D32))) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text(tr(language, "public_channels"), color = Color.White, fontWeight = FontWeight.Bold)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF111E32)),
+            shape = RoundedCornerShape(20.dp)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(if (tvMode) 18.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+                Text(tr(language, "public_channels"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Text("Navigation unifiée : choisissez une source, indiquez un pays (code ISO à 2 lettres) ou chargez le catalogue mondial. Vos imports sont ajoutés à la bibliothèque sans effacer les chaînes existantes.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -848,9 +867,12 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
             }
         }
 
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121D32))) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("2 · Récepteur satellite réseau", color = Color.White, fontWeight = FontWeight.Bold)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF111E32)),
+            shape = RoundedCornerShape(20.dp)
+        ) {
+            Column(Modifier.fillMaxWidth().padding(if (tvMode) 18.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("Récepteur satellite réseau", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                 Text("Compatible avec les récepteurs Enigma2 / OpenWebif accessibles sur le même réseau Wi-Fi.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
                 OutlinedTextField(
                     value = receiver, onValueChange = { receiver = it },
@@ -885,22 +907,60 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         // of entries and is browsed through the bounded channel list below.
         EpgGuideSection(channels.take(100).map { TvGuideChannel(it.name, it.url, it.tvgId) })
 
-        Text(message, color = Color(0xFF19D4C5), fontSize = 12.sp)
+        Card(
+            colors = CardDefaults.cardColors(
+                containerColor = when (playbackStatus) {
+                    "error" -> Color(0xFF3A2028)
+                    "playing" -> Color(0xFF12352F)
+                    else -> Color(0xFF14233B)
+                }
+            ),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (playbackStatus == "buffering") CircularProgressIndicator(modifier = Modifier.height(20.dp), strokeWidth = 2.dp)
+                Text(
+                    message.ifBlank { "Prêt à regarder." },
+                    color = if (playbackStatus == "error") Color(0xFFFFB4AB) else Color.White,
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
         if (playbackStatus == "error" && currentChannel != null) {
             TextButton(onClick = { currentChannel?.let { play(it) } }) {
                 Text("↻ Réessayer la lecture", color = Color(0xFFFFD166))
             }
         }
         if (controller?.currentMediaItem != null) {
-            AndroidView(
-                modifier = Modifier.fillMaxWidth().height(190.dp),
-                factory = { PlayerView(it).apply { player = controller; useController = true; keepScreenOn = true } },
-                update = { it.player = controller }
-            )
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF101A2B)),
+                shape = RoundedCornerShape(20.dp)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(currentChannel?.name ?: "Lecture en cours", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 8.dp))
+                    AndroidView(
+                        modifier = Modifier.fillMaxWidth().height(if (tvMode) 300.dp else 205.dp),
+                        factory = { PlayerView(it).apply { player = controller; useController = true; keepScreenOn = true; resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT } },
+                        update = { it.player = controller }
+                    )
+                }
+            }
         }
         if (channels.isNotEmpty() || favorites.isNotEmpty() || recent.isNotEmpty()) {
-            Text(tr(language, "my_tv_library"), color = Color(0xFF19D4C5), fontWeight = FontWeight.Bold)
-            Text("Favoris et historique sont conservés sur cet appareil, même après fermeture de l’application.", color = Color(0xFF9AA8BB), fontSize = 11.sp)
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF111E32)),
+                shape = RoundedCornerShape(20.dp)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(if (tvMode) 18.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(tr(language, "my_tv_library"), color = Color(0xFF19D4C5), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Favoris et historique sont conservés sur cet appareil, même après fermeture de l’application.", color = Color(0xFF9AA8BB), fontSize = 11.sp)
+                }
+            }
             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(
                     "Toutes" to tr(language, "all"),
@@ -955,8 +1015,11 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                 ) { channel ->
                     val isFavorite = favorites.any { it.url == channel.url }
                     var channelFocused by remember(channel.url) { mutableStateOf(false) }
-                    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2A47))) {
-                        Row(Modifier.fillMaxWidth().padding(if (tvMode) 18.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF172740)),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(if (tvMode) 18.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(
                                 Modifier.weight(1f)
                                     .border(if (channelFocused) 2.dp else 0.dp, if (channelFocused) Color(0xFF19D4C5) else Color.Transparent, RoundedCornerShape(8.dp))
