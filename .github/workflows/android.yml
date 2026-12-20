@@ -62,5 +62,5 @@ jobs:
           name: APTV-debug
           path: app/build/outputs/apk/debug/app-debug.apk
 
-# Rebuild trigger: crash-safe TV library verification 2026-12-20-1.
+# Rebuild trigger: add independent Free-TV catalog 2026-12-20-2.
 
