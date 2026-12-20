@@ -675,7 +675,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         }
     }
 
-    DisposableEffect(controller) {
+    DisposableEffect(controller, currentChannel) {
         val player = controller
         if (player == null) {
             onDispose { }
