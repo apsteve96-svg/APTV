@@ -3,7 +3,7 @@ package com.aptv.app.player
 import android.content.Context
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
-import androidx.test.core.app.ApplicationProvider
+import org.robolectric.RuntimeEnvironment
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -22,7 +22,7 @@ class ResumeStoreRegressionTest {
 
     @Before
     fun setUp() {
-        context = ApplicationProvider.getApplicationContext()
+        context = RuntimeEnvironment.getApplication()
         context.getSharedPreferences("aptv_resume", Context.MODE_PRIVATE)
             .edit().clear().commit()
         context.getSharedPreferences("aptv_settings", Context.MODE_PRIVATE)
