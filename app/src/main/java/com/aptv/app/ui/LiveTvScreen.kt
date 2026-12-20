@@ -429,8 +429,9 @@ private suspend fun downloadPlaylistToCache(
     val digest = java.security.MessageDigest.getInstance("SHA-256")
         .digest(address.toByteArray(Charsets.UTF_8))
         .joinToString("") { "%02x".format(it) }
-    val part = java.io.File(context.cacheDir, "aptv_playlist_$digest.part")
-    val metadata = java.io.File(context.cacheDir, "aptv_playlist_$digest.meta")
+    val importDirectory = java.io.File(context.filesDir, "playlist_imports").apply { mkdirs() }
+    val part = java.io.File(importDirectory, "aptv_playlist_$digest.part")
+    val metadata = java.io.File(importDirectory, "aptv_playlist_$digest.meta")
     val maxBytes = 12L * 1024 * 1024
     var offset = if (part.isFile) part.length() else 0L
     if (offset > maxBytes) { part.delete(); offset = 0L }
@@ -505,19 +506,23 @@ private suspend fun parsePlaylistFileInBatches(
     var pendingGroup = "Chaînes"
     var pendingTvgId = ""
     var count = 0
+    var lineCount = 0
     val batch = ArrayList<LiveChannel>(250)
     val seen = HashSet<String>()
-    file.bufferedReader(Charsets.UTF_8).useLines { lines ->
-        lines.take(300_000).forEach { raw ->
+    file.bufferedReader(Charsets.UTF_8).use { reader ->
+        while (true) {
+            val raw = reader.readLine() ?: break
+            lineCount++
+            if (lineCount > 300_000) break
             val line = raw.trim()
             if (line.startsWith("#EXTINF", true)) {
                 val metadata = line.substringAfter("#EXTINF:", "")
                 pendingName = metadata.substringAfterLast(",", "").trim()
-                    .ifBlank { metadata.substringAfter("tvg-name=\"", "").substringBefore("\"") }
+                    .ifBlank { metadata.substringAfter("tvg-name=\\\"", "").substringBefore("\\\"") }
                     .ifBlank { "Chaîne ${count + batch.size + 1}" }
-                pendingGroup = Regex("group-title=\"([^\"]*)\"").find(metadata)
+                pendingGroup = Regex("group-title=\\\"([^\\\"]*)\\\"").find(metadata)
                     ?.groupValues?.getOrNull(1)?.ifBlank { "Chaînes" } ?: "Chaînes"
-                pendingTvgId = Regex("tvg-id=\"([^\"]*)\"").find(metadata)
+                pendingTvgId = Regex("tvg-id=\\\"([^\\\"]*)\\\"").find(metadata)
                     ?.groupValues?.getOrNull(1).orEmpty()
             } else if (line.isNotBlank() && !line.startsWith("#") &&
                 (line.startsWith("http://", true) || line.startsWith("https://", true))) {
@@ -527,7 +532,9 @@ private suspend fun parsePlaylistFileInBatches(
                         line, pendingGroup, pendingTvgId
                     )
                 }
-                pendingName = ""; pendingGroup = "Chaînes"; pendingTvgId = ""
+                pendingName = ""
+                pendingGroup = "Chaînes"
+                pendingTvgId = ""
                 if (batch.size >= 250) {
                     val ready = batch.toList()
                     count += ready.size
@@ -711,7 +718,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                val partial = context.cacheDir.listFiles()?.any {
+                val partial = java.io.File(context.filesDir, "playlist_imports").listFiles()?.any {
                     it.name.startsWith("aptv_playlist_") && it.name.endsWith(".part") && it.length() > 0L
                 } == true
                 message = (error.message ?: "Impossible de charger la playlist.") +
