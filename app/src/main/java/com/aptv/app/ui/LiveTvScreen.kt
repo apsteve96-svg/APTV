@@ -292,6 +292,12 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         LiveTvStore.writeChannels(context, "library_recent", recent)
     }
 
+    fun mergeChannels(incoming: List<LiveChannel>) {
+        val merged = (channels + incoming).distinctBy { it.url }.take(10_000)
+        channels = merged
+        LiveTvStore.writeChannels(context, "library_channels", merged)
+    }
+
     fun load(url: String) {
         val clean = url.trim()
         if (!clean.startsWith("http://") && !clean.startsWith("https://")) {
@@ -313,12 +319,6 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                 }
             loading = false
         }
-    }
-
-    fun mergeChannels(incoming: List<LiveChannel>) {
-        val merged = (channels + incoming).distinctBy { it.url }.take(10_000)
-        channels = merged
-        LiveTvStore.writeChannels(context, "library_channels", merged)
     }
 
     fun loadFamelack(countryCode: String) {
