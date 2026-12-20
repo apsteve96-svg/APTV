@@ -182,6 +182,7 @@ internal object TvCatalogueRepository {
 
     fun exportBackup(context: Context): String {
         listOf("library_channels", "library_favorites", "library_recent").forEach { read(context, it) }
+        readPlaylists(context)
         return runBlocking {
         withContext(Dispatchers.IO) {
             val db = TvDatabase.get(context)
