@@ -73,8 +73,6 @@ import java.net.URL
 import java.util.Locale
 import com.aptv.app.i18n.AppLanguage
 import com.aptv.app.i18n.tr
-import com.aptv.app.ui.AptvCastRouteButton
-import com.aptv.app.ui.AptvDlnaCastControls
 
 internal data class LiveChannel(
     val name: String,
@@ -1181,10 +1179,6 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                 Text("↻ " + tr(language, "retry_playback"), color = Color(0xFFFFD166))
             }
         }
-        AptvDlnaCastControls(
-            mediaUrl = currentChannel?.url,
-            mediaTitle = currentChannel?.name ?: "Chaîne APTV"
-        )
         if (controller?.currentMediaItem != null) {
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF101A2B)),
