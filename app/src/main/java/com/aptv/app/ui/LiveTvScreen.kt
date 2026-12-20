@@ -205,6 +205,49 @@ private fun parseM3u(content: String): List<LiveChannel> {
     return channels.distinctBy { it.url }
 }
 
+private data class IptvGeography(
+    val countries: Map<String, String>,
+    val regionsByCountry: Map<String, List<String>>
+)
+
+@Volatile private var cachedIptvGeography: IptvGeography? = null
+
+private suspend fun getIptvGeography(): IptvGeography {
+    cachedIptvGeography?.let { return it }
+    val countryArray = downloadMetadataArray("countries")
+    val regionArray = downloadMetadataArray("regions")
+    val countryMap = buildMap {
+        for (i in 0 until countryArray.length()) {
+            val item = countryArray.optJSONObject(i) ?: continue
+            val code = item.optString("code").uppercase(Locale.ROOT)
+            if (code.isNotBlank()) put(code, item.optString("name", code))
+        }
+    }
+    val regionMap = mutableMapOf<String, MutableList<String>>()
+    for (i in 0 until regionArray.length()) {
+        val item = regionArray.optJSONObject(i) ?: continue
+        val name = item.optString("name").ifBlank { item.optString("code") }
+        val codes = item.optJSONArray("countries") ?: continue
+        for (j in 0 until codes.length()) {
+            val code = codes.optString(j).uppercase(Locale.ROOT)
+            if (code.isNotBlank()) regionMap.getOrPut(code) { mutableListOf() }.add(name)
+        }
+    }
+    return IptvGeography(countryMap, regionMap.mapValues { it.value.distinct().sorted() })
+        .also { cachedIptvGeography = it }
+}
+
+private suspend fun enrichCountryAndRegion(channels: List<LiveChannel>): List<LiveChannel> {
+    val geography = getIptvGeography()
+    return channels.map { channel ->
+        val code = channel.countryCode.uppercase(Locale.ROOT)
+        channel.copy(
+            countryName = geography.countries[code].orEmpty(),
+            regionNames = geography.regionsByCountry[code].orEmpty()
+        )
+    }
+}
+
 private data class IptvOrgMetadata(
     val channels: Map<String, JSONObject>,
     val countries: Map<String, String>,
@@ -532,7 +575,10 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         loading = true
         message = "Chargement du catalogue Famelack…"
         scope.launch {
-            runCatching { downloadFamelackCountry(countryCode) }
+            runCatching {
+                val result = downloadFamelackCountry(countryCode)
+                runCatching { enrichCountryAndRegion(result) }.getOrElse { result }
+            }
                 .onSuccess { result ->
                     val totalChannels = mergeChannels(result)
                     message = "${result.size} flux Famelack ajoutés ou déjà présents · $totalChannels flux cumulés."
@@ -830,6 +876,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                                         channel.countryName.ifBlank { channel.countryCode },
                                         channel.regionNames.take(2).joinToString(" / "),
                                         channel.categoryNames.take(2).joinToString(" / "),
+                                        channel.languageCodes.take(3).joinToString(", "),
                                         channel.source
                                     ).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { channel.group },
                                     color = Color(0xFF9AA8BB), fontSize = if (tvMode) 13.sp else 11.sp
