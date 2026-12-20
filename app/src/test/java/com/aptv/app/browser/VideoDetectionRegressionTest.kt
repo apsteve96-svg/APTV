@@ -2,6 +2,7 @@ package com.aptv.app.browser
 
 import android.os.Looper
 import android.net.Uri
+import android.net.Uri
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,4 +63,31 @@ class VideoDetectionRegressionTest {
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals("HLS", found.single().format)
     }
+    @Test fun acceptsOnlySameOriginTopLevelWebMessages() {
+        val found = mutableListOf<DetectedVideo>()
+        val bridge = VideoDetectionBridge(found::add)
+        val payload = """{"type":"video","url":"https://cdn.example/live.m3u8","title":"Live","mimeType":""}"""
+
+        bridge.onWebMessage("https://news.example/watch", payload, Uri.parse("https://evil.example"), true)
+        bridge.onWebMessage("https://news.example/watch", payload, Uri.parse("https://news.example"), false)
+        bridge.onWebMessage("https://news.example/watch", payload, Uri.parse("https://news.example:8443"), true)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(found.isEmpty())
+
+        bridge.onWebMessage("https://news.example/watch", payload, Uri.parse("https://news.example"), true)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(1, found.size)
+        assertEquals("HLS", found.single().format)
+    }
+
+    @Test fun capsRepeatedUniqueDetectionsPerTimeWindow() {
+        val found = mutableListOf<DetectedVideo>()
+        val bridge = VideoDetectionBridge(found::add)
+        repeat(90) { index ->
+            bridge.inspect("https://cdn.example/live$index.m3u8", "Live $index")
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(60, found.size)
+    }
+
 }
