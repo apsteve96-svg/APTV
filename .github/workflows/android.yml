@@ -51,6 +51,9 @@ jobs:
             echo "Aucun keystore fourni : signature debug Android standard."
           fi
 
+      - name: Run regression tests
+        run: gradle --no-daemon :app:testDebugUnitTest
+
       - name: Build APK
         env:
           APTV_KS_PASS: ${{ secrets.APTV_KS_PASS }}
