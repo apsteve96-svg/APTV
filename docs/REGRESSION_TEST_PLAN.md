@@ -166,3 +166,31 @@ Ce plan couvre les fonctions historiques et les changements de catalogue, de lec
 - Importer IPTV-ORG, Famelack, Free-TV et une playlist personnelle dans n'importe quel ordre.
 - Vérifier qu'une nouvelle source ajoute les nouvelles URL, actualise les doublons par URL et ne supprime aucune autre chaîne déjà stockée.
 - Vérifier que les chaînes personnelles restent lisibles même si Famelack est inaccessible.
+
+
+## Interface, accessibilité et langues — Mobile / Smart TV
+
+### Défilement et écrans mobiles
+- Parcourir TV Direct sur téléphone : le geste vertical doit faire défiler une seule surface, sans liste de chaînes ou EPG qui capture le geste dans un second conteneur.
+- Afficher 100 chaînes, puis demander 100 de plus ; vérifier que l'écran reste fluide et que la bibliothèque complète demeure consultable par pagination.
+- Répéter avec 320 dp de largeur, 360 dp, écran en paysage, clavier affiché, police système à 1,3× et 2,0×.
+- Vérifier les URL longues, noms de chaînes très longs, descriptions EPG multilignes, noms de sources XMLTV et messages d'erreur : aucun bouton ne doit être masqué ni rendre la page inutilisable.
+- Tester sur appareil pliable en position fermée, ouverte et multi-fenêtre ; vérifier que les largeurs recalculent la mise en page sans perdre les champs saisis ou l'état de navigation.
+
+### Accessibilité
+- Utiliser TalkBack : les boutons favoris doivent annoncer « Ajouter aux favoris » / « Retirer des favoris », la lecture doit annoncer le nom de la chaîne et le Cast son action.
+- Parcourir tous les champs et actions avec le clavier externe ; aucun contrôle ne doit être inaccessible au focus.
+- Vérifier les cibles de toucher, l'ordre de focus, le contraste du focus et les états sélectionnés.
+- Vérifier les contrôles RadioButton / Switch des réglages avec TalkBack, y compris leur état activé/désactivé.
+
+### Cinq langues et RTL
+- Parcourir Accueil, TV Direct, EPG et chaque catégorie Réglages en français, anglais, portugais, espagnol et arabe.
+- Confirmer que les libellés visibles ne retombent pas sur des clés techniques et que les textes longs se replient sans couper les boutons.
+- En arabe, vérifier le sens de lecture, l'alignement, les champs, les onglets horizontaux, les cartes, les listes, les flèches et l'ordre logique du focus.
+- Vérifier que les URLs, identifiants TVG et codes ISO restent lisibles de gauche à droite dans le contexte RTL.
+
+### Expériences Mobile et Smart TV
+- Sur Mobile : interactions tactiles, champs adaptés au clavier, défilement vertical, cibles accessibles.
+- Sur Smart TV : navigation D-pad, focus visible, activation par OK/Entrée, retour système, sélection de chaînes et réglages sans écran tactile.
+- Vérifier que les fonctionnalités essentielles restent communes : catalogue, sources personnelles, favoris, historique, EPG, lecture, Cast/DLNA et sauvegarde.
+- Ne pas fusionner la branche tant que les tests TalkBack, clavier, télécommande, appareils pliables et tests physiques ne sont pas exécutés.
