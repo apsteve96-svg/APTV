@@ -960,7 +960,11 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                 }
                 Text(
                     "Retrouvez vos chaînes, vos favoris et vos sources au même endroit. La disponibilité dépend du diffuseur et du pays.",
-                    color = Color(0xFFB4C1D3), fontSize = if (tvMode) 13.sp else 12.sp
+                    color = Color(0xFFB4C1D3), fontSize = if (tvMode) 13.sp else 12.sp, softWrap = true
+                )
+                Text(
+                    tr(language, if (tvMode) "tv_remote_hint" else "mobile_hint"),
+                    color = Color(0xFF9AA8BB), fontSize = 11.sp, softWrap = true
                 )
             }
         }
@@ -1316,10 +1320,19 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                                     }, fontSize = 10.sp)
                                 }
                             }
-                            TextButton(onClick = { toggleFavorite(channel) }) {
+                            TextButton(
+                                onClick = { toggleFavorite(channel) },
+                                modifier = Modifier.semantics {
+                                    contentDescription = if (isFavorite) "Retirer ${channel.name} des favoris" else "Ajouter ${channel.name} aux favoris"
+                                    role = Role.Button
+                                }
+                            ) {
                                 Text(if (isFavorite) "★" else "☆", color = Color(0xFFFFD166), fontSize = 20.sp)
                             }
-                            TextButton(onClick = { play(channel) }) {
+                            TextButton(
+                                onClick = { play(channel) },
+                                modifier = Modifier.semantics { contentDescription = "Lire ${channel.name}"; role = Role.Button }
+                            ) {
                                 Text("▶", color = Color(0xFF19D4C5))
                             }
                         }
@@ -1327,8 +1340,11 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                 }
             }
             if (displayLimit < filteredChannels.size) {
-                TextButton(onClick = { displayLimit = (displayLimit + 100).coerceAtMost(filteredChannels.size) }) {
-                    Text("Afficher 100 chaînes supplémentaires (${filteredChannels.size - displayLimit} restantes)", color = Color(0xFF19D4C5))
+                TextButton(
+                    onClick = { displayLimit = (displayLimit + 100).coerceAtMost(filteredChannels.size) },
+                    modifier = Modifier.semantics { contentDescription = tr(language, "show_more_channels"); role = Role.Button }
+                ) {
+                    Text("${tr(language, "show_more_channels")} (${filteredChannels.size - displayLimit})", color = Color(0xFF19D4C5))
                 }
             }
         }
