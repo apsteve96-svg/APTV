@@ -99,7 +99,14 @@ internal object LiveTvStore {
         }
     }
     fun exportBackup(context: Context): String = com.aptv.app.data.TvCatalogueRepository.exportBackup(context)
-    fun restoreBackup(context: Context, json: String): Int = com.aptv.app.data.TvCatalogueRepository.restoreBackup(context, json)
+    fun restoreBackup(context: Context, json: String): Int = synchronized(writeLock) {
+        val restored = com.aptv.app.data.TvCatalogueRepository.restoreBackup(context, json)
+        listOf("library_channels", "library_favorites", "library_recent").forEach { key ->
+            val barrier = revisions.getOrPut(key) { java.util.concurrent.atomic.AtomicLong(0) }.incrementAndGet()
+            acceptedRevisions[key] = barrier
+        }
+        restored
+    }
     fun readPlaylists(context: Context): List<SavedTvPlaylist> {
         val raw = get(context, "library_playlists")
         if (raw.isBlank()) return emptyList()
