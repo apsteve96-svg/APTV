@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.aptv.app.data.AppRepository
 import com.aptv.app.player.BufferProfiles
 import com.aptv.app.player.VideoEnhancementEngine
@@ -387,6 +388,8 @@ private fun InfoLine(label: String, value: String) {
 private fun FocusRow(
     selected: Boolean,
     onClick: () -> Unit,
+    semanticRole: Role = Role.Button,
+    semanticDescription: String? = null,
     content: @Composable RowScope.() -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -406,7 +409,11 @@ private fun FocusRow(
                 shape = shape
             )
             .onFocusChanged { focused = it.isFocused }
-            .semantics { role = Role.Button }
+            .semantics {
+                role = semanticRole
+                if (semanticDescription != null) contentDescription = semanticDescription
+                if (semanticRole == Role.Switch) stateDescription = if (selected) "Activé" else "Désactivé"
+            }
             .clickable(onClick = onClick)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -437,7 +444,12 @@ private fun SwitchRow(
     checked: Boolean,
     onChange: (Boolean) -> Unit
 ) {
-    FocusRow(selected = false, onClick = { onChange(!checked) }) {
+    FocusRow(
+        selected = checked,
+        onClick = { onChange(!checked) },
+        semanticRole = Role.Switch,
+        semanticDescription = title
+    ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, color = AptvColors.TextMain, fontWeight = FontWeight.Medium)
             Text(description, color = AptvColors.TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
@@ -471,6 +483,7 @@ private fun CategoryItem(
                 shape = shape
             )
             .onFocusChanged { focused = it.isFocused }
+            .semantics { contentDescription = label; role = Role.Button }
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 11.dp)
     ) {
