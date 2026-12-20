@@ -467,7 +467,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     val savedPlaylist = remember { LiveTvStore.get(context, "playlist") }
     var receiver by remember { mutableStateOf(savedReceiver) }
     var playlistUrl by remember { mutableStateOf(savedPlaylist) }
-    var channels by remember { mutableStateOf(emptyList<LiveChannel>()) }
+    var channels by remember { mutableStateOf(LiveTvStore.readChannels(context, "library_current_channels")) }
     var reachableDirectStreams by remember { mutableStateOf<Int?>(null) }
     var checkingStreams by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
@@ -477,9 +477,10 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     var libraryTab by remember { mutableStateOf("Toutes") }
     var favorites by remember { mutableStateOf(LiveTvStore.readChannels(context, "library_favorites")) }
     var recent by remember { mutableStateOf(LiveTvStore.readChannels(context, "library_recent")) }
+    var lastWatched by remember { mutableStateOf(LiveTvStore.readChannels(context, "library_last_watched").firstOrNull()) }
     var savedPlaylists by remember { mutableStateOf(LiveTvStore.readPlaylists(context)) }
     var playlistName by remember { mutableStateOf("") }
-    var sourceMode by remember { mutableStateOf("IPTV-ORG") }
+    var sourceMode by remember { mutableStateOf(LiveTvStore.get(context, "source_mode", "IPTV-ORG").takeIf { it in listOf("IPTV-ORG", "Famelack", "Free-TV", "Personnel") } ?: "IPTV-ORG") }
     var famelackCountry by remember { mutableStateOf(LiveTvStore.get(context, "famelack_country", "bj")) }
     var countryCatalog by remember { mutableStateOf(emptyList<TvCountry>()) }
     var countrySearch by remember { mutableStateOf("") }
@@ -505,7 +506,9 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     }
     fun recordRecent(channel: LiveChannel) {
         recent = (listOf(channel) + recent.filterNot { it.url == channel.url }).take(50)
+        lastWatched = channel
         LiveTvStore.writeChannels(context, "library_recent", recent)
+        LiveTvStore.writeChannels(context, "library_last_watched", listOf(channel))
     }
 
     fun load(url: String) {
@@ -523,6 +526,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                 .onSuccess { result ->
                     if (requestToken == loadToken) {
                         channels = result
+                        LiveTvStore.writeChannels(context, "library_current_channels", result)
                         reachableDirectStreams = null
                         checkingStreams = true
                         scope.launch {
@@ -575,6 +579,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         val requestToken = loadToken
         loading = true
         sourceMode = "Famelack"
+        LiveTvStore.save(context, mapOf("source_mode" to "Famelack"))
         message = "Chargement du catalogue Famelack pour ${code.uppercase(Locale.ROOT)}…"
         scope.launch {
             runCatching { downloadFamelackCountry(code) }
@@ -721,7 +726,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                 Text("Choisissez une source TV. Les catalogues publics sont chargés à la demande et vos playlists personnelles restent disponibles.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     listOf("IPTV-ORG", "Famelack", "Free-TV", "Personnel").forEach { source ->
-                        TextButton(onClick = { sourceMode = source; if (source != "Personnel") loadCountryCatalog(source) else countryCatalog = emptyList() }) {
+                        TextButton(onClick = { sourceMode = source; LiveTvStore.save(context, mapOf("source_mode" to source)); if (source != "Personnel") loadCountryCatalog(source) else countryCatalog = emptyList() }) {
                             Text(if (sourceMode == source) "• $source" else source, color = if (sourceMode == source) Color(0xFF19D4C5) else Color.White, fontSize = 11.sp)
                         }
                     }
@@ -865,6 +870,18 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
 
         EpgGuideSection(channels.take(500).map { TvGuideChannel(it.name, it.url, it.tvgId) })
 
+        if (lastWatched != null) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17263D))) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("DERNIÈRE CHAÎNE REGARDÉE", color = Color(0xFF19D4C5), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text(lastWatched!!.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text(lastWatched!!.group, color = Color(0xFF9AA8BB), fontSize = 11.sp)
+                    Button(onClick = { play(lastWatched!!) }, modifier = Modifier.fillMaxWidth(), enabled = !loading) {
+                        Text("▶  Ouvrir en aperçu")
+                    }
+                }
+            }
+        }
         Text(message, color = Color(0xFF19D4C5), fontSize = 12.sp)
         if (controller?.currentMediaItem != null) {
             AndroidView(
