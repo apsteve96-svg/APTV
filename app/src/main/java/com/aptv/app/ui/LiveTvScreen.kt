@@ -64,7 +64,7 @@ import java.util.Locale
 import com.aptv.app.i18n.AppLanguage
 import com.aptv.app.i18n.tr
 
-private data class LiveChannel(
+internal data class LiveChannel(
     val name: String,
     val url: String,
     val group: String = "Chaînes",
@@ -76,9 +76,9 @@ private data class LiveChannel(
     val categoryNames: List<String> = emptyList(),
     val languageCodes: List<String> = emptyList()
 )
-private data class SavedTvPlaylist(val name: String, val url: String)
+internal data class SavedTvPlaylist(val name: String, val url: String)
 
-private object LiveTvStore {
+internal object LiveTvStore {
     private const val PREFS = "aptv_live_tv"
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -179,7 +179,7 @@ private object LiveTvStore {
     }
 }
 
-private fun parseM3u(content: String): List<LiveChannel> {
+internal fun parseM3u(content: String): List<LiveChannel> {
     val channels = mutableListOf<LiveChannel>()
     var pendingName = ""
     var pendingGroup = "Chaînes"
