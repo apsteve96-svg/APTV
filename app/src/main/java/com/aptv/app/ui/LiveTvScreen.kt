@@ -63,6 +63,7 @@ import java.net.URL
 import java.util.Locale
 import com.aptv.app.i18n.AppLanguage
 import com.aptv.app.i18n.tr
+import com.aptv.app.ui.AptvCastRouteButton
 
 internal data class LiveChannel(
     val name: String,
@@ -735,8 +736,16 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                 Modifier.fillMaxWidth().padding(if (tvMode) 24.dp else 18.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Text(tr(language, "live_tv_title").uppercase(Locale.ROOT), color = Color(0xFF19D4C5), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text(tr(language, "internet_tv"), color = Color.White, fontSize = if (tvMode) 27.sp else 23.sp, fontWeight = FontWeight.ExtraBold)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text(tr(language, "live_tv_title").uppercase(Locale.ROOT), color = Color(0xFF19D4C5), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(tr(language, "internet_tv"), color = Color.White, fontSize = if (tvMode) 27.sp else 23.sp, fontWeight = FontWeight.ExtraBold)
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        AptvCastRouteButton()
+                        Text("Caster", color = Color(0xFF9AA8BB), fontSize = 10.sp)
+                    }
+                }
                 Text(
                     "Retrouvez vos chaînes, vos favoris et vos sources au même endroit. La disponibilité dépend du diffuseur et du pays.",
                     color = Color(0xFFB4C1D3), fontSize = if (tvMode) 13.sp else 12.sp
