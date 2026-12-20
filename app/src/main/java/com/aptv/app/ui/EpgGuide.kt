@@ -269,7 +269,7 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>, language: AppLangua
                     message = tr(language, "epg_invalid_url")
                 } else {
                     loading = true
-                    loadingMessage = "Téléchargement et import par lots…"
+                    loadingMessage = tr(language, "epg_download")
                     message = tr(language, "epg_importing")
                     scope.launch {
                         runCatching {
@@ -291,7 +291,7 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>, language: AppLangua
             Text(message, color = Color(0xFF19D4C5), fontSize = 11.sp)
 
             if (sources.isNotEmpty()) {
-                Text("SOURCES XMLTV ENREGISTRÉES · ${sources.size}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("${tr(language, "epg_sources_saved")} · ${sources.size}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 sources.forEach { source ->
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         Column(Modifier.weight(1f)) {
@@ -322,7 +322,7 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>, language: AppLangua
             OutlinedTextField(value = selectedChannel, onValueChange = { selectedChannel = it.ifBlank { "Toutes" } },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
                 label = { Text(tr(language, "epg_filter_channel")) })
-            Text("Résultats : ${programs.size} · Bibliothèque : ${channels.size} chaînes", color = Color(0xFF9AA8BB), fontSize = 10.sp)
+            Text("${tr(language, "epg_results_count")} : ${programs.size} · ${tr(language, "epg_library_count")} : ${channels.size}", color = Color(0xFF9AA8BB), fontSize = 10.sp)
             if (programs.isEmpty() && sources.isNotEmpty()) Text(tr(language, "epg_no_match"), color = Color(0xFFFFCC80), fontSize = 12.sp)
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -335,11 +335,11 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>, language: AppLangua
                         Row {
                             Text(program.channelId, color = Color(0xFF19D4C5), fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp, modifier = Modifier.weight(1f))
-                            Text(if (live) tr(language, "epg_live") else "${timeLabel(program.start)} – ${timeLabel(program.stop)}",
+                            Text(if (live) tr(language, "epg_live") else "${timeLabel(program.start, language)} – ${timeLabel(program.stop, language)}",
                                 color = if (live) Color(0xFF81C784) else Color(0xFF9AA8BB), fontSize = 10.sp)
                         }
                         Text(program.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        if (program.description.isNotBlank()) Text(program.description, color = Color(0xFF9AA8BB), fontSize = 11.sp, maxLines = 3)
+                        if (program.description.isNotBlank()) Text(program.description, color = Color(0xFF9AA8BB), fontSize = 12.sp, softWrap = true)
                         if (live) {
                             val progress = (((now - program.start).toFloat() / (program.stop - program.start)).coerceIn(0f, 1f) * 100).toInt()
                             Text("${tr(language, "epg_progress")} : $progress %", color = Color(0xFF81C784), fontSize = 10.sp)
@@ -348,7 +348,7 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>, language: AppLangua
                 }
                 if (displayProgramLimit < programs.size) {
                     TextButton(onClick = { displayProgramLimit = (displayProgramLimit + 100).coerceAtMost(programs.size) }) {
-                        Text("Afficher 100 programmes supplémentaires (${programs.size - displayProgramLimit})")
+                        Text("${tr(language, "show_more_programmes")} (${programs.size - displayProgramLimit})")
                     }
                 }
             }
@@ -357,4 +357,4 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>, language: AppLangua
 }
 
 private fun String.normalizedEpgName(): String = lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]"), "")
-private fun timeLabel(timestamp: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timestamp))
+private fun timeLabel(timestamp: Long, language: AppLanguage): String = SimpleDateFormat("HH:mm", Locale.forLanguageTag(language.code)).format(Date(timestamp))
