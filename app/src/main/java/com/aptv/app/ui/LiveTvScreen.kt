@@ -300,7 +300,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     var recent by remember { mutableStateOf(emptyList<LiveChannel>()) }
     var savedPlaylists by remember { mutableStateOf(emptyList<SavedTvPlaylist>()) }
     var playlistName by remember { mutableStateOf("") }
-    var famelackCountryCode by remember { mutableStateOf("bj") }
+    var catalogCountryCode by remember { mutableStateOf("bj") }
     var displayLimit by remember { mutableStateOf(100) }
     var catalogSource by remember { mutableStateOf("IPTV-ORG") }
 
@@ -448,44 +448,72 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121D32))) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text(tr(language, "public_channels"), color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Choisissez une source, puis une zone géographique. Les imports restent cumulés, mais chaque groupe identifie sa source.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
-                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Navigation unifiée : choisissez une source, indiquez un pays (code ISO à 2 lettres) ou chargez le catalogue mondial. Vos imports sont ajoutés à la bibliothèque sans effacer les chaînes existantes.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     listOf("IPTV-ORG", "Famelack", "Free-TV").forEach { source ->
                         TextButton(onClick = { catalogSource = source }) {
-                            Text(if (catalogSource == source) "• $source" else source, color = if (catalogSource == source) Color(0xFF19D4C5) else Color.White)
+                            Text(
+                                if (catalogSource == source) "• $source" else source,
+                                color = if (catalogSource == source) Color(0xFF19D4C5) else Color.White
+                            )
                         }
                     }
                 }
-                if (catalogSource == "IPTV-ORG") {
-                    Text("Pays et régions IPTV-ORG", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Bénin" to "bj", "Côte d’Ivoire" to "ci", "Sénégal" to "sn", "Togo" to "tg", "Nigeria" to "ng", "Ghana" to "gh", "France" to "fr", "Afrique" to "afr", "Monde" to "ww").forEach { (label, code) ->
-                            TextButton(onClick = {
-                                val url = "https://iptv-org.github.io/iptv/" + (if (code.length == 2) "countries/$code" else "regions/$code") + ".m3u"
-                                playlistUrl = url
-                                load(url, "IPTV-ORG", label)
-                            }, enabled = !loading) { Text(label, color = Color(0xFF19D4C5), fontSize = 11.sp) }
-                        }
-                    }
-                } else if (catalogSource == "Famelack") {
-                    Text("Pays Famelack", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Monde" to "ww", "Bénin" to "bj", "Côte d’Ivoire" to "ci", "Sénégal" to "sn", "Togo" to "tg", "Nigeria" to "ng", "Ghana" to "gh", "France" to "fr", "États-Unis" to "us", "Royaume-Uni" to "gb").forEach { (label, code) ->
-                            TextButton(onClick = { loadFamelack(code) }, enabled = !loading) { Text(label, color = Color(0xFFFFD166), fontSize = 11.sp) }
-                        }
-                    }
-                    Text("Autre pays : code ISO à deux lettres.", color = Color(0xFF9AA8BB), fontSize = 11.sp)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = famelackCountryCode, onValueChange = { famelackCountryCode = it.filter { ch -> ch.isLetter() }.take(2).lowercase(Locale.ROOT) }, modifier = Modifier.weight(1f), singleLine = true, label = { Text("Code pays ISO-2") })
-                        Button(onClick = { loadFamelack(famelackCountryCode) }, enabled = !loading && famelackCountryCode.length == 2) { Text("Charger") }
-                    }
+                if (catalogSource == "Free-TV") {
+                    Text("Free-TV propose ici son catalogue mondial. Le choix d’un pays n’est pas disponible pour cette source.", color = Color(0xFF9AA8BB), fontSize = 11.sp)
                 } else {
-                    Text("Free-TV : catalogue mondial uniquement.", color = Color(0xFF9AA8BB), fontSize = 11.sp)
-                    TextButton(onClick = {
-                        val freeTvUrl = "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"
-                        playlistUrl = freeTvUrl
-                        load(freeTvUrl, "Free-TV", "Monde")
-                    }, enabled = !loading) { Text("＋ Importer le catalogue mondial Free-TV", color = Color(0xFF8FC7FF)) }
+                    OutlinedTextField(
+                        value = catalogCountryCode,
+                        onValueChange = { value ->
+                            catalogCountryCode = value.filter { it.isLetter() }.take(2).lowercase(Locale.ROOT)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Code pays ISO-2 (ex. BJ, CI, SN, TG, NG)") },
+                        placeholder = { Text("BJ") }
+                    )
+                    Button(
+                        onClick = {
+                            val code = catalogCountryCode.trim().lowercase(Locale.ROOT)
+                            if (!code.matches(Regex("[a-z]{2}"))) {
+                                message = "Saisissez un code pays ISO à deux lettres."
+                            } else if (catalogSource == "IPTV-ORG") {
+                                val address = "https://iptv-org.github.io/iptv/countries/$code.m3u"
+                                playlistUrl = address
+                                load(address, "IPTV-ORG", "Pays ${code.uppercase(Locale.ROOT)}")
+                            } else {
+                                loadFamelack(code)
+                            }
+                        },
+                        enabled = !loading && catalogCountryCode.length == 2,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (loading) "Chargement…" else "Charger ce pays")
+                    }
+                }
+                OutlinedButton(
+                    onClick = {
+                        when (catalogSource) {
+                            "IPTV-ORG" -> {
+                                val address = "https://iptv-org.github.io/iptv/index.m3u"
+                                playlistUrl = address
+                                load(address, "IPTV-ORG", "Monde")
+                            }
+                            "Famelack" -> loadFamelack("ww")
+                            else -> {
+                                val address = "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"
+                                playlistUrl = address
+                                load(address, "Free-TV", "Monde")
+                            }
+                        }
+                    },
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Charger le catalogue mondial")
                 }
                 Text("Ou ajoutez votre propre liste M3U / M3U8 :", color = Color.White, fontSize = 12.sp)
                 OutlinedTextField(
