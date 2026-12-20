@@ -177,4 +177,4 @@ class LiveTvCatalogueRegressionTest {
         assertEquals("Channel 500", names.last())
         file.delete()
     }
-
+}
