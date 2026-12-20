@@ -61,7 +61,13 @@ private data class LiveChannel(
     val name: String,
     val url: String,
     val group: String = "Chaînes",
-    val tvgId: String = ""
+    val tvgId: String = "",
+    val source: String = "Playlist",
+    val countryCode: String = "",
+    val countryName: String = "",
+    val regionNames: List<String> = emptyList(),
+    val categoryNames: List<String> = emptyList(),
+    val languageCodes: List<String> = emptyList()
 )
 private data class SavedTvPlaylist(val name: String, val url: String)
 
@@ -94,7 +100,18 @@ private object LiveTvStore {
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
                 val url = item.optString("url")
                 if (!url.startsWith("http://") && !url.startsWith("https://")) return@mapNotNull null
-                LiveChannel(item.optString("name", "Chaîne"), url, item.optString("group", "Chaînes"), item.optString("tvgId"))
+                LiveChannel(
+                    name = item.optString("name", "Chaîne"),
+                    url = url,
+                    group = item.optString("group", "Chaînes"),
+                    tvgId = item.optString("tvgId"),
+                    source = item.optString("source", "Playlist"),
+                    countryCode = item.optString("countryCode"),
+                    countryName = item.optString("countryName"),
+                    regionNames = item.optJSONArray("regionNames")?.let { values -> (0 until values.length()).map { values.optString(it) } } ?: emptyList(),
+                    categoryNames = item.optJSONArray("categoryNames")?.let { values -> (0 until values.length()).map { values.optString(it) } } ?: emptyList(),
+                    languageCodes = item.optJSONArray("languageCodes")?.let { values -> (0 until values.length()).map { values.optString(it) } } ?: emptyList()
+                )
             }
         }.getOrDefault(emptyList())
         // One-time migration: preserve the complete old library before removing
@@ -109,7 +126,19 @@ private object LiveTvStore {
     fun writeChannels(context: Context, key: String, channels: List<LiveChannel>) {
         val array = JSONArray()
         channels.forEach { channel ->
-            array.put(JSONObject().put("name", channel.name).put("url", channel.url).put("group", channel.group).put("tvgId", channel.tvgId))
+            array.put(
+                JSONObject()
+                    .put("name", channel.name)
+                    .put("url", channel.url)
+                    .put("group", channel.group)
+                    .put("tvgId", channel.tvgId)
+                    .put("source", channel.source)
+                    .put("countryCode", channel.countryCode)
+                    .put("countryName", channel.countryName)
+                    .put("regionNames", JSONArray(channel.regionNames))
+                    .put("categoryNames", JSONArray(channel.categoryNames))
+                    .put("languageCodes", JSONArray(channel.languageCodes))
+            )
         }
         val target = java.io.File(context.filesDir, "$key.json")
         val temporary = java.io.File(context.filesDir, "$key.json.tmp")
@@ -176,6 +205,108 @@ private fun parseM3u(content: String): List<LiveChannel> {
     return channels.distinctBy { it.url }
 }
 
+private data class IptvOrgMetadata(
+    val channels: Map<String, JSONObject>,
+    val countries: Map<String, String>,
+    val categories: Map<String, String>,
+    val regionsByCountry: Map<String, List<String>>
+)
+
+@Volatile private var cachedIptvOrgMetadata: IptvOrgMetadata? = null
+
+private suspend fun downloadMetadataArray(fileName: String): JSONArray = withContext(Dispatchers.IO) {
+    val connection = URL("https://iptv-org.github.io/api/$fileName.json").openConnection() as HttpURLConnection
+    try {
+        connection.connectTimeout = 10_000
+        connection.readTimeout = 15_000
+        connection.instanceFollowRedirects = true
+        connection.setRequestProperty("User-Agent", "APTV/3.0 Android")
+        val code = connection.responseCode
+        if (code !in 200..299) error("Métadonnées IPTV-ORG indisponibles ($fileName, HTTP $code).")
+        val maxBytes = 12 * 1024 * 1024
+        if (connection.contentLengthLong > maxBytes) error("Métadonnées IPTV-ORG trop volumineuses.")
+        val bytes = connection.inputStream.use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8 * 1024)
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                if (total > maxBytes) error("Métadonnées IPTV-ORG trop volumineuses.")
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
+        JSONArray(bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF"))
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private suspend fun getIptvOrgMetadata(): IptvOrgMetadata {
+    cachedIptvOrgMetadata?.let { return it }
+    val channelArray = downloadMetadataArray("channels")
+    val countryArray = downloadMetadataArray("countries")
+    val categoryArray = downloadMetadataArray("categories")
+    val regionArray = downloadMetadataArray("regions")
+    val channelMap = buildMap {
+        for (i in 0 until channelArray.length()) {
+            val item = channelArray.optJSONObject(i) ?: continue
+            val id = item.optString("id")
+            if (id.isNotBlank()) put(id, item)
+        }
+    }
+    val countryMap = buildMap {
+        for (i in 0 until countryArray.length()) {
+            val item = countryArray.optJSONObject(i) ?: continue
+            val code = item.optString("code").uppercase(Locale.ROOT)
+            if (code.isNotBlank()) put(code, item.optString("name", code))
+        }
+    }
+    val categoryMap = buildMap {
+        for (i in 0 until categoryArray.length()) {
+            val item = categoryArray.optJSONObject(i) ?: continue
+            val id = item.optString("id")
+            if (id.isNotBlank()) put(id, item.optString("name", id))
+        }
+    }
+    val regionMap = mutableMapOf<String, MutableList<String>>()
+    for (i in 0 until regionArray.length()) {
+        val item = regionArray.optJSONObject(i) ?: continue
+        val regionName = item.optString("name").ifBlank { item.optString("code") }
+        val countryCodes = item.optJSONArray("countries") ?: continue
+        for (j in 0 until countryCodes.length()) {
+            val code = countryCodes.optString(j).uppercase(Locale.ROOT)
+            if (code.isNotBlank()) regionMap.getOrPut(code) { mutableListOf() }.add(regionName)
+        }
+    }
+    return IptvOrgMetadata(
+        channels = channelMap,
+        countries = countryMap,
+        categories = categoryMap,
+        regionsByCountry = regionMap.mapValues { it.value.distinct().sorted() }
+    ).also { cachedIptvOrgMetadata = it }
+}
+
+private suspend fun enrichIptvOrgChannels(channels: List<LiveChannel>): List<LiveChannel> {
+    val metadata = getIptvOrgMetadata()
+    return channels.map { channel ->
+        val item = metadata.channels[channel.tvgId] ?: return@map channel.copy(source = "IPTV-ORG")
+        val countryCode = item.optString("country").uppercase(Locale.ROOT)
+        val categoryIds = item.optJSONArray("categories")
+        val categoryNames = if (categoryIds == null) emptyList() else
+            (0 until categoryIds.length()).mapNotNull { metadata.categories[categoryIds.optString(it)] }.distinct()
+        channel.copy(
+            source = "IPTV-ORG",
+            countryCode = countryCode,
+            countryName = metadata.countries[countryCode].orEmpty(),
+            regionNames = metadata.regionsByCountry[countryCode].orEmpty(),
+            categoryNames = categoryNames
+        )
+    }
+}
+
 private fun isDirectFamelackStream(address: String): Boolean {
     val parsed = runCatching { URL(address) }.getOrNull() ?: return false
     if (!parsed.protocol.equals("https", true) && !parsed.protocol.equals("http", true)) return false
@@ -197,8 +328,11 @@ private fun parseFamelackJson(content: String, countryCode: String): List<LiveCh
             channels += LiveChannel(
                 name = name,
                 url = streamUrl,
-                group = if (countryCode == "ww") "Famelack · ${item.optString("country", "Monde").uppercase(Locale.ROOT)}" else "Famelack · ${countryCode.uppercase(Locale.ROOT)}",
-                tvgId = item.optString("nanoid")
+                group = "Télévision",
+                tvgId = item.optString("nanoid"),
+                source = "Famelack",
+                countryCode = item.optString("country", if (countryCode == "ww") "" else countryCode).uppercase(Locale.ROOT),
+                languageCodes = item.optJSONArray("languages")?.let { values -> (0 until values.length()).map { values.optString(it) } } ?: emptyList()
             )
             if (channels.size >= 10_000) return channels.distinctBy { it.url }
         }
@@ -304,7 +438,11 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     var displayLimit by remember { mutableStateOf(100) }
     var catalogSource by remember { mutableStateOf("IPTV-ORG") }
 
-    val groups = remember(channels) { listOf("Toutes") + channels.map { it.group }.distinct().sorted() }
+    val groups = remember(channels) {
+        listOf("Toutes") + channels.flatMap { channel ->
+            channel.categoryNames.ifEmpty { listOf(channel.group) }
+        }.filter { it.isNotBlank() }.distinct().sorted()
+    }
     val libraryChannels = when (libraryTab) {
         "Favoris" -> favorites
         "Historique" -> recent
@@ -312,8 +450,13 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     }
     val visibleChannels = remember(channels, favorites, recent, libraryTab, search, selectedGroup) {
         libraryChannels.filter {
-            (libraryTab != "Toutes" || selectedGroup == "Toutes" || it.group == selectedGroup) &&
-                it.name.contains(search, ignoreCase = true)
+            (libraryTab != "Toutes" || selectedGroup == "Toutes" ||
+                    (if (it.categoryNames.isNotEmpty()) selectedGroup in it.categoryNames else it.group == selectedGroup)) &&
+                (it.name.contains(search, ignoreCase = true) ||
+                    it.countryName.contains(search, ignoreCase = true) ||
+                    it.countryCode.contains(search, ignoreCase = true) ||
+                    it.categoryNames.any { category -> category.contains(search, ignoreCase = true) } ||
+                    it.regionNames.any { region -> region.contains(search, ignoreCase = true) })
         }
     }
     fun toggleFavorite(channel: LiveChannel) {
@@ -357,7 +500,14 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         scope.launch {
             runCatching { downloadPlaylist(clean) }
                 .onSuccess { result ->
-                    val attributed = result.map { it.copy(group = "$sourceLabel · $regionLabel · ${it.group}") }
+                    val attributed = if (sourceLabel == "IPTV-ORG") {
+                        runCatching { enrichIptvOrgChannels(result) }.getOrElse { error ->
+                            message = "Flux importés, mais métadonnées officielles indisponibles : ${error.message ?: "erreur réseau"}"
+                            result.map { it.copy(source = sourceLabel) }
+                        }
+                    } else {
+                        result.map { it.copy(source = sourceLabel, group = it.group.ifBlank { "Chaînes" }) }
+                    }
                     val totalChannels = mergeChannels(attributed)
                     playlistUrl = clean
                     LiveTvStore.save(context, mapOf("playlist" to clean))
@@ -671,7 +821,15 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                                     .padding(6.dp)
                             ) {
                                 Text(channel.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = if (tvMode) 17.sp else 14.sp)
-                                Text(channel.group, color = Color(0xFF9AA8BB), fontSize = if (tvMode) 13.sp else 11.sp)
+                                Text(
+                                    listOf(
+                                        channel.countryName.ifBlank { channel.countryCode },
+                                        channel.regionNames.take(2).joinToString(" / "),
+                                        channel.categoryNames.take(2).joinToString(" / "),
+                                        channel.source
+                                    ).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { channel.group },
+                                    color = Color(0xFF9AA8BB), fontSize = if (tvMode) 13.sp else 11.sp
+                                )
                             }
                             TextButton(onClick = { toggleFavorite(channel) }) {
                                 Text(if (isFavorite) "★" else "☆", color = Color(0xFFFFD166), fontSize = 20.sp)
