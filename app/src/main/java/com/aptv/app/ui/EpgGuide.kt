@@ -79,7 +79,7 @@ private class BoundedInputStream(input: java.io.InputStream, private val maxByte
     }
 }
 
-private suspend fun importXmlTv(context: Context, address: String, displayName: String): Int = withContext(Dispatchers.IO) {
+private fun readXmlText(parser: XmlPullParser): String {\n    val tagDepth = parser.depth\n    val text = StringBuilder()\n    while (true) {\n        when (parser.next()) {\n            XmlPullParser.TEXT, XmlPullParser.CDSECT -> text.append(parser.text)\n            XmlPullParser.END_TAG -> if (parser.depth == tagDepth) return text.toString()\n            XmlPullParser.END_DOCUMENT -> return text.toString()\n        }\n    }\n}\n\nprivate suspend fun importXmlTv(\n    context: Context, address: String, displayName: String, libraryChannels: List<TvGuideChannel>\n): Int = withContext(Dispatchers.IO) {
     require(address.startsWith("https://", true) || address.startsWith("http://", true)) {
         "L'adresse XMLTV doit commencer par HTTP ou HTTPS."
     }
@@ -121,14 +121,14 @@ private suspend fun importXmlTv(context: Context, address: String, displayName: 
                     !(nested == XmlPullParser.END_TAG && parser.name == "programme")) {
                     if (nested == XmlPullParser.START_TAG) {
                         when (parser.name) {
-                            "title" -> if (title.isBlank()) title = parser.nextText().trim()
-                            "desc" -> if (description.isBlank()) description = parser.nextText().trim()
+                            "title" -> if (title.isBlank()) title = readXmlText(parser).trim()
+                            "desc" -> if (description.isBlank()) description = readXmlText(parser).trim()
                         }
                     }
                     nested = parser.next()
                 }
                 if (channel.isNotBlank() && title.isNotBlank() && start != null && stop != null && stop > start) {
-                    batch += TvEpgRepository.ProgramRow(address, importId, channel, title.take(500),
+                    batch += TvEpgRepository.ProgramRow(address, importId, channelAliases[channel] ?: channel, title.take(500),
                         description.take(3000), start, stop)
                     processed++
                     if (batch.size >= 500) {
@@ -234,7 +234,7 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>) {
                     message = "Import en cours. Les programmes précédemment enregistrés restent disponibles."
                     scope.launch {
                         runCatching {
-                            importXmlTv(context, address, name.trim().ifBlank { runCatching { URL(address).host }.getOrDefault("Guide XMLTV") })
+                            importXmlTv(context, address, name.trim().ifBlank { runCatching { URL(address).host }.getOrDefault("Guide XMLTV") }, channels)
                         }.onSuccess { count ->
                             message = "$count programmes importés et enregistrés."
                             url = ""; name = ""
