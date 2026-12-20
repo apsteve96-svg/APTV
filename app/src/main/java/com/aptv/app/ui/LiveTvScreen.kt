@@ -260,12 +260,22 @@ private fun smartDeduplicateChannels(input: List<LiveChannel>): List<LiveChannel
     }
     val unique = byUrl.values.toList()
     val counts = unique.groupingBy { channelNameKey(it.name) }.eachCount()
+    val usedLabels = HashSet<String>()
     return unique.map { channel ->
         val key = channelNameKey(channel.name)
-        if (key.isBlank() || (counts[key] ?: 0) < 2) channel else {
+        if (key.isBlank() || (counts[key] ?: 0) < 2) {
+            usedLabels.add(key)
+            channel
+        } else {
             val qualifier = channel.group.trim().takeIf { it.isNotBlank() && !it.equals("Chaînes", true) }
                 ?: Uri.parse(channel.url).host.orEmpty().ifBlank { "Autre flux" }
-            channel.copy(name = "${channel.name} · ${qualifier}")
+            val base = "${channel.name} · ${qualifier}"
+            var label = base
+            var variant = 2
+            while (!usedLabels.add(channelNameKey(label))) {
+                label = "${base} · Flux ${variant++}"
+            }
+            channel.copy(name = label)
         }
     }
 }
