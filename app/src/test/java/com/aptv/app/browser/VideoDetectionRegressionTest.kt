@@ -2,7 +2,6 @@ package com.aptv.app.browser
 
 import android.os.Looper
 import android.net.Uri
-import android.net.Uri
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
