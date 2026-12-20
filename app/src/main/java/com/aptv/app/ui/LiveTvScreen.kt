@@ -31,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.common.MimeTypes
 import androidx.media3.session.MediaController
 import androidx.media3.ui.PlayerView
@@ -474,6 +477,8 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     var libraryLoaded by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
+    var currentChannel by remember { mutableStateOf<LiveChannel?>(null) }
+    var playbackStatus by remember { mutableStateOf("idle") }
     var message by remember { mutableStateOf("Choisissez une liste de chaînes publiques ou ajoutez votre propre playlist M3U.") }
     var selectedGroup by remember { mutableStateOf("Toutes") }
     var libraryTab by remember { mutableStateOf("Toutes") }
@@ -636,21 +641,83 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     fun play(channel: LiveChannel) {
         val player = controller
         if (player == null) {
-            message = "Le moteur de lecture n'est pas encore prêt."
+            playbackStatus = "error"
+            message = "Le lecteur n'est pas prêt. Réessayez dans quelques secondes."
             return
         }
-        val itemBuilder = MediaItem.Builder()
-            .setUri(channel.url)
-            .setMediaId(channel.url)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(channel.name).build())
-        if (channel.url.substringBefore("?").endsWith(".m3u8", true)) {
-            itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
+        val parsed = runCatching { android.net.Uri.parse(channel.url) }.getOrNull()
+        if (parsed == null || parsed.scheme !in listOf("http", "https") || parsed.host.isNullOrBlank()) {
+            playbackStatus = "error"
+            message = "Adresse du flux invalide : cette chaîne ne peut pas être ouverte."
+            return
         }
-        recordRecent(channel)
-        player.setMediaItem(itemBuilder.build())
-        player.prepare()
-        player.play()
-        message = "Lecture demandée : ${channel.name}"
+        try {
+            val itemBuilder = MediaItem.Builder()
+                .setUri(parsed)
+                .setMediaId(channel.url)
+                .setMediaMetadata(MediaMetadata.Builder().setTitle(channel.name).build())
+            val path = parsed.path.orEmpty().lowercase(Locale.ROOT)
+            when {
+                path.endsWith(".m3u8") -> itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
+                path.endsWith(".mpd") -> itemBuilder.setMimeType(MimeTypes.APPLICATION_MPD)
+            }
+            currentChannel = channel
+            playbackStatus = "buffering"
+            recordRecent(channel)
+            player.stop()
+            player.setMediaItem(itemBuilder.build())
+            player.prepare()
+            player.play()
+            message = "Connexion au flux : ${channel.name}…"
+        } catch (error: Exception) {
+            playbackStatus = "error"
+            message = "Impossible de démarrer ${channel.name} : ${error.localizedMessage ?: "erreur du lecteur"}. Essayez un autre flux."
+        }
+    }
+
+    DisposableEffect(controller) {
+        val player = controller
+        if (player == null) {
+            onDispose { }
+        } else {
+            val listener = object : Player.Listener {
+                override fun onPlaybackStateChanged(state: Int) {
+                    when (state) {
+                        Player.STATE_BUFFERING -> {
+                            playbackStatus = "buffering"
+                            message = currentChannel?.let { "Mise en mémoire tampon : ${it.name}…" } ?: "Connexion au flux…"
+                        }
+                        Player.STATE_READY -> {
+                            playbackStatus = "playing"
+                            message = currentChannel?.let { "Lecture en cours : ${it.name}" } ?: "Lecture en cours."
+                        }
+                        Player.STATE_ENDED -> {
+                            playbackStatus = "ended"
+                            message = "Le flux est terminé. Vous pouvez relancer la chaîne."
+                        }
+                        Player.STATE_IDLE -> if (playbackStatus != "error") playbackStatus = "idle"
+                    }
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    playbackStatus = "error"
+                    val reason = when (error.errorCode) {
+                        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "Connexion impossible ou délai dépassé."
+                        PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> "Le serveur refuse la lecture ou le flux n'existe plus."
+                        PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+                        PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED -> "Format de flux invalide ou playlist endommagée."
+                        PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED -> "Format vidéo ou audio non pris en charge."
+                        PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> "Le direct a changé de position. Relancez la chaîne."
+                        else -> "Flux indisponible, bloqué ou incompatible."
+                    }
+                    val name = currentChannel?.name ?: "Cette chaîne"
+                    message = "$name : $reason Vous pouvez réessayer ou choisir une autre source."
+                }
+            }
+            player.addListener(listener)
+            onDispose { player.removeListener(listener) }
+        }
     }
 
     Column(
@@ -819,6 +886,11 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         EpgGuideSection(channels.take(100).map { TvGuideChannel(it.name, it.url, it.tvgId) })
 
         Text(message, color = Color(0xFF19D4C5), fontSize = 12.sp)
+        if (playbackStatus == "error" && currentChannel != null) {
+            TextButton(onClick = { currentChannel?.let { play(it) } }) {
+                Text("↻ Réessayer la lecture", color = Color(0xFFFFD166))
+            }
+        }
         if (controller?.currentMediaItem != null) {
             AndroidView(
                 modifier = Modifier.fillMaxWidth().height(190.dp),
