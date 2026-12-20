@@ -63,3 +63,17 @@ Ce plan couvre les fonctions historiques et les changements de catalogue, de lec
 - Rechercher un titre et une description ; filtrer par nom de chaîne ; vérifier la réactivité sur un guide volumineux.
 - Supprimer une source ; vérifier que ses programmes disparaissent sans affecter les autres sources.
 - Vérifier les associations par tvg-id et par nom normalisé, y compris les chaînes sans tvg-id.
+
+
+## Navigateur — sécurité WebView, messages et compatibilité
+- Vérifier que l'application n'enregistre plus `APTVBridge` via `addJavascriptInterface`.
+- Sur WebView compatible, envoyer un message depuis le cadre principal de la page courante : une vidéo valide doit être détectée.
+- Envoyer le même message depuis une origine différente, un iframe tiers, une origine avec port différent, `file:` ou `about:` : aucun résultat ne doit être ajouté.
+- Rediriger HTTP vers HTTPS puis vers un autre domaine ; vérifier que seul le document final courant peut envoyer un message accepté.
+- Vérifier qu'un changement de page réinitialise les détections, et que les URLs signées renouvelées sont dédupliquées sans supprimer les paramètres nécessaires au flux.
+- Déclencher des mutations DOM répétées et charger une page contenant beaucoup de ressources ; vérifier que le scan est temporisé, plafonné et que les détections restent réactives.
+- Ouvrir des fenêtres secondaires par clic utilisateur, les sélectionner, revenir à la fenêtre principale et les fermer ; vérifier que les popups sans geste utilisateur et au-delà de quatre fenêtres sont refusées proprement.
+- Tester les redirections et liens externes dans la fenêtre principale et les fenêtres secondaires.
+- Télécharger un fichier depuis FawaNews et depuis un site tiers ; vérifier le comportement du navigateur, les permissions et l'absence de crash.
+- Rejouer les scénarios FawaNews : lecteur intégré, flux HLS/DASH, lecteur avec iframe, changement de source, publicité/popup, retour arrière et navigation.
+- Sur une version Android System WebView sans `WEB_MESSAGE_LISTENER`, vérifier que l'application ne réexpose pas une interface JavaScript moins sûre ; la détection réseau native doit rester opérationnelle.
