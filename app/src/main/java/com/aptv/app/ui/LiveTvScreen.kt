@@ -655,6 +655,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                 }.onSuccess { result ->
                     if (requestToken == loadToken) {
                         channels = result
+                        LiveTvStore.writeChannels(context, "library_current_channels", result)
                         reachableDirectStreams = null
                         checkingStreams = true
                         scope.launch {
@@ -667,6 +668,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                         selectedGroup = "Toutes"
                         libraryTab = "Toutes"
                         sourceMode = "Personnel"
+                        LiveTvStore.save(context, mapOf("source_mode" to "Personnel"))
                         message = "${result.size} chaîne(s) importée(s) depuis le fichier."
                     }
                 }.onFailure { error ->
