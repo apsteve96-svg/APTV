@@ -511,7 +511,11 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     val totalChannels = mergeChannels(attributed)
                     playlistUrl = clean
                     LiveTvStore.save(context, mapOf("playlist" to clean))
-                    message = "${result.size} chaîne(s) importée(s) depuis $sourceLabel ($regionLabel) · $totalChannels chaînes cumulées."
+                    val identifiedCountries = attributed.count { it.countryCode.isNotBlank() }
+                    val identifiedCategories = attributed.count { it.categoryNames.isNotEmpty() }
+                    val unlinkedMetadata = if (sourceLabel == "IPTV-ORG") attributed.count { it.countryCode.isBlank() || it.categoryNames.isEmpty() } else 0
+                    message = "${result.size} chaîne(s) importée(s) depuis $sourceLabel · $totalChannels au total. Pays identifiés : $identifiedCountries · chaînes avec catégories : $identifiedCategories" +
+                        if (unlinkedMetadata > 0) " · $unlinkedMetadata sans correspondance complète dans le référentiel officiel." else "."
                 }
                 .onFailure { error ->
                     message = error.message ?: "Impossible de charger la playlist."
