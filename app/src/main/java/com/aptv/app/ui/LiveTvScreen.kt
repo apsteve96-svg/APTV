@@ -706,6 +706,26 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
             }
         }
 
+        TvBackupControls {
+            scope.launch {
+                val restored = withContext(Dispatchers.IO) {
+                    Triple(
+                        LiveTvStore.readChannels(context, "library_channels"),
+                        LiveTvStore.readChannels(context, "library_favorites"),
+                        LiveTvStore.readChannels(context, "library_recent")
+                    )
+                }
+                channels = restored.first
+                favorites = restored.second
+                recent = restored.third
+                savedPlaylists = LiveTvStore.readPlaylists(context)
+                displayLimit = 100
+                selectedGroup = "Toutes"
+                libraryTab = "Toutes"
+                search = ""
+            }
+        }
+
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF111E32)),
             shape = RoundedCornerShape(20.dp)
