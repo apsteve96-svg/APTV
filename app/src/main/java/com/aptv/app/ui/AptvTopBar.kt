@@ -160,7 +160,7 @@ private fun AptvNavItem(label: String, selected: Boolean, onClick: () -> Unit, t
                 shape = shape
             )
             .onFocusChanged { focused = it.isFocused }
-            .semantics { contentDescription = label; role = Role.Button }
+            .semantics { contentDescription = label; role = Role.Button; this.selected = selected }
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .graphicsLayer {
                 val scale = if (focused && tvMode) 1.06f else 1f
