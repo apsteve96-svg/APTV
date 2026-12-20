@@ -2,6 +2,7 @@ package com.aptv.app.data
 
 import com.aptv.app.ui.LiveChannel
 import com.aptv.app.ui.LiveTvStore
+import com.aptv.app.ui.SavedTvPlaylist
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,6 +19,7 @@ class TvCatalogueRoomRegressionTest {
     @Test fun roomTransactionsReplaceLibrariesAndBackupRestoresAllMetadata() {
         val prefs = context.getSharedPreferences("aptv_live_tv", 0)
         prefs.edit().clear().commit()
+        TvCatalogueRepository.writePlaylists(context, emptyList())
         val channel = LiveChannel(
             name = "Benin TV", url = "https://cdn.example/bj.m3u8",
             group = "Actualités", tvgId = "benin.tv", source = "IPTV-ORG",
@@ -39,6 +41,6 @@ class TvCatalogueRoomRegressionTest {
         assertEquals(2, restored)
         assertEquals(listOf(channel), TvCatalogueRepository.read(context, "library_channels"))
         assertEquals(listOf(channel), TvCatalogueRepository.read(context, "library_favorites"))
-        assertTrue(prefs.getString("library_playlists", "").orEmpty().contains("Afrique"))
+        assertEquals(listOf(SavedTvPlaylist("Afrique", "https://example.org/list.m3u")), TvCatalogueRepository.readPlaylists(context))
     }
 }
