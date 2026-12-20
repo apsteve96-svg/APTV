@@ -139,7 +139,8 @@ Ce plan couvre les fonctions historiques et les changements de catalogue, de lec
 - Interrompre volontairement la connexion après quelques centaines de kilo-octets, relancer la même URL et vérifier l'envoi HTTP Range/If-Range quand le serveur le prend en charge.
 - Tester un serveur qui ignore Range (HTTP 200) : l'import doit recommencer proprement sans concaténer deux versions.
 - Tester un serveur sans ETag/Last-Modified, une réponse 206 cohérente, une réponse 416 et un changement d'ETag.
-- Fermer l'application après téléchargement complet mais avant la fin de l'import ; à la relance, le fichier complet doit être réutilisé et les lots déjà importés dédupliqués.
+- Fermer l'application pendant le téléchargement : au prochain démarrage, APTV doit reprendre automatiquement l'URL en attente avec HTTP Range/If-Range si le serveur le permet.
+- Fermer l'application après téléchargement complet mais avant la fin de l'import ; au prochain démarrage, l'URL et le fichier complet doivent être réutilisés, puis les lots déjà importés dédupliqués.
 - Vérifier qu'un échec ne supprime pas les chaînes déjà présentes et que la reprise ne remplace jamais la bibliothèque entière.
 - Limites actuelles de l'import M3U : 12 Mo et 10 000 chaînes par source. Les sources JSON Famelack conservent leur chemin d'import distinct.
 
