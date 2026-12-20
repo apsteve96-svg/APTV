@@ -453,22 +453,6 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         }
     }
 
-    fun loadSelectedCountry(country: TvCountry) {
-        when (sourceMode) {
-            "Famelack" -> loadFamelack(country.code)
-            "IPTV-ORG" -> {
-                val url = "https://iptv-org.github.io/iptv/countries/${country.code}.m3u"
-                playlistUrl = url
-                load(url)
-            }
-            "Free-TV" -> {
-                val url = "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_${country.code}.m3u8"
-                playlistUrl = url
-                load(url)
-            }
-        }
-    }
-
     fun loadFamelack(country: String) {
         val code = country.trim().lowercase(Locale.ROOT)
         if (!code.matches(Regex("^[a-z]{2}$"))) {
@@ -496,6 +480,22 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     if (requestToken == loadToken) message = error.message ?: "Impossible de charger Famelack."
                 }
             if (requestToken == loadToken) loading = false
+        }
+    }
+
+    fun loadSelectedCountry(country: TvCountry) {
+        when (sourceMode) {
+            "Famelack" -> loadFamelack(country.code)
+            "IPTV-ORG" -> {
+                val url = "https://iptv-org.github.io/iptv/countries/${country.code}.m3u"
+                playlistUrl = url
+                load(url)
+            }
+            "Free-TV" -> {
+                val url = "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_${country.code}.m3u8"
+                playlistUrl = url
+                load(url)
+            }
         }
     }
 
