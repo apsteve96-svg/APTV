@@ -49,6 +49,7 @@ import com.aptv.app.ui.AptvHome
 import com.aptv.app.ui.LiveTvScreen
 import com.aptv.app.ui.AptvSettings
 import com.aptv.app.ui.AptvVideoSurface
+import com.aptv.app.ui.AptvCastRouteButton
 import com.aptv.app.browser.DetectedVideo
 import com.aptv.app.player.PlayerStatus
 import com.aptv.app.player.StreamDiagnosticsReader
@@ -604,6 +605,18 @@ private fun PlayerScreen(
                 letterSpacing = 1.5.sp
             )
 
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("DIFFUSER SUR UN ÉCRAN", color = AppText, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text("Choisissez un appareil Cast sur le même réseau.", color = AppMuted, fontSize = 11.sp)
+            }
+            AptvCastRouteButton()
         }
 
         OutlinedTextField(
