@@ -269,15 +269,16 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     val savedPlaylist = remember { LiveTvStore.get(context, "playlist") }
     var receiver by remember { mutableStateOf(savedReceiver) }
     var playlistUrl by remember { mutableStateOf(savedPlaylist) }
-    var channels by remember { mutableStateOf(LiveTvStore.readChannels(context, "library_channels")) }
+    var channels by remember { mutableStateOf(emptyList<LiveChannel>()) }
+    var libraryLoaded by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Choisissez une liste de chaînes publiques ou ajoutez votre propre playlist M3U.") }
     var selectedGroup by remember { mutableStateOf("Toutes") }
     var libraryTab by remember { mutableStateOf("Toutes") }
-    var favorites by remember { mutableStateOf(LiveTvStore.readChannels(context, "library_favorites")) }
-    var recent by remember { mutableStateOf(LiveTvStore.readChannels(context, "library_recent")) }
-    var savedPlaylists by remember { mutableStateOf(LiveTvStore.readPlaylists(context)) }
+    var favorites by remember { mutableStateOf(emptyList<LiveChannel>()) }
+    var recent by remember { mutableStateOf(emptyList<LiveChannel>()) }
+    var savedPlaylists by remember { mutableStateOf(emptyList<SavedTvPlaylist>()) }
     var playlistName by remember { mutableStateOf("") }
     var famelackCountryCode by remember { mutableStateOf("bj") }
 
@@ -306,7 +307,10 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     fun mergeChannels(incoming: List<LiveChannel>) {
         val merged = (channels + incoming).distinctBy { it.url }.take(10_000)
         channels = merged
-        LiveTvStore.writeChannels(context, "library_channels", merged)
+        // Persist large catalogues away from the UI thread.
+        scope.launch(Dispatchers.IO) {
+            LiveTvStore.writeChannels(context, "library_channels", merged)
+        }
     }
 
     fun load(url: String) {
@@ -348,12 +352,26 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         }
     }
 
-    // Migration de compatibilité : les anciennes versions mémorisaient l'URL
-    // de la dernière playlist, mais pas encore la bibliothèque fusionnée.
-    // La recharger une seule fois évite de présenter une bibliothèque vide
-    // après la mise à jour, sans remplacer les chaînes déjà sauvegardées.
-    LaunchedEffect(savedPlaylist, channels.isEmpty()) {
-        if (channels.isEmpty() &&
+    // Read the local library off the UI thread. Large imported catalogues must
+    // never be parsed synchronously during Compose screen creation.
+    LaunchedEffect(Unit) {
+        val stored = withContext(Dispatchers.IO) {
+            Triple(
+                LiveTvStore.readChannels(context, "library_channels"),
+                LiveTvStore.readChannels(context, "library_favorites"),
+                LiveTvStore.readChannels(context, "library_recent")
+            ) to LiveTvStore.readPlaylists(context)
+        }
+        channels = stored.first.first
+        favorites = stored.first.second
+        recent = stored.first.third
+        savedPlaylists = stored.second
+        libraryLoaded = true
+    }
+
+    // Compatibility migration runs only after the saved library has loaded.
+    LaunchedEffect(libraryLoaded, savedPlaylist) {
+        if (libraryLoaded && channels.isEmpty() &&
             (savedPlaylist.startsWith("http://") || savedPlaylist.startsWith("https://"))) {
             load(savedPlaylist)
         }
@@ -523,7 +541,9 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
 
 
 
-        EpgGuideSection(channels.map { TvGuideChannel(it.name, it.url, it.tvgId) })
+        // Keep EPG composition bounded; the full catalogue can contain thousands
+        // of entries and is browsed through the bounded channel list below.
+        EpgGuideSection(channels.take(100).map { TvGuideChannel(it.name, it.url, it.tvgId) })
 
         Text(message, color = Color(0xFF19D4C5), fontSize = 12.sp)
         if (controller?.currentMediaItem != null) {
@@ -576,8 +596,12 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     color = Color(0xFF9AA8BB), fontSize = 12.sp
                 )
             }
+            Text(
+                "Affichage des ${minOf(visibleChannels.size, 100)} premières chaînes sur ${visibleChannels.size}.",
+                color = Color(0xFF9AA8BB), fontSize = 11.sp
+            )
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                visibleChannels.forEach { channel ->
+                visibleChannels.take(100).forEach { channel ->
                     val isFavorite = favorites.any { it.url == channel.url }
                     var channelFocused by remember(channel.url) { mutableStateOf(false) }
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2A47))) {
