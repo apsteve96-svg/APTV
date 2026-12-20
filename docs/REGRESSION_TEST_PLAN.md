@@ -1,0 +1,48 @@
+# APTV Ultimate — plan de non-régression
+
+Ce plan couvre les fonctions historiques et les changements de catalogue, de lecture et d'interface. Les tests marqués « appareil requis » ne peuvent pas être déclarés réussis par une compilation ou un test JVM.
+
+## Tests automatisés JVM / Robolectric
+
+- Historique navigateur : refus des URL non Web, déduplication, ordre récent, limite à 100, effacement.
+- Favoris navigateur : validation URL, déduplication, mise à jour et suppression.
+- Réglages : valeurs par défaut, migration de l'ancien profil `DIRECT`, profil inconnu, bornes du délai Live, sauvegarde/restauration.
+- Langues : français, anglais, portugais, espagnol, arabe, fallback et traduction manquante.
+- Détection vidéo : HLS, DASH, MP4, WebM, détection MIME, exclusion des publicités, schémas non pris en charge, URL signées et déduplication.
+- Profils de tampon : cohérence des durées et compromis Stable / Fast Start / Low Latency / Économie.
+- TV Direct : parsing M3U, conservation du nom/groupe/tvg-id, déduplication des URL, stockage des métadonnées, migration de l'ancien stockage et playlists enregistrées.
+
+## Parcours manuels obligatoires sur téléphone Android
+
+| Zone | Scénarios à vérifier |
+|---|---|
+| Accueil | Ouverture, raccourcis, reprise du navigateur, accès TV Direct et lecteur |
+| Navigation globale | Les 5 onglets, retour Android, état conservé lors des changements d'écran |
+| Navigateur | Chargement HTTP/HTTPS, navigation, retour/avance, favoris, historique, reprise et sites existants dont FawaNews |
+| Détection vidéo | Détection depuis une page, sélection du flux détecté et transfert vers le lecteur |
+| Lecteur | Lecture, pause, reprise, seek, plein écran, changement de vidéo, erreurs réseau et reprise |
+| Mini-lecteur / PiP | Continuer la lecture en changeant d'écran, ouvrir le lecteur, PiP si pris en charge |
+| TV Direct | Sources IPTV-ORG, Famelack et Free-TV ; pays et monde ; import M3U ; chaînes préexistantes ; favoris ; historique ; recherche ; filtres ; pagination |
+| Lecture TV | Flux HLS/DASH, chaîne hors ligne, URL invalide, timeout, géoblocage, changement rapide de chaîne |
+| EPG | Guide visible, données absentes et catalogue volumineux |
+| Récepteur réseau | Adresse mémorisée, import bouquets Enigma2/OpenWebif sur le même réseau |
+| Cast | Découverte d'un récepteur UPnP/Cast, connexion, lecture et déconnexion |
+| Réglages | Tous les profils, accélération matérielle, écran actif, reconnexion, délai live, amélioration vidéo, langue |
+| Langue / RTL | Contrôle de l'interface en français/anglais/portugais/espagnol/arabe et alignement RTL |
+| Robustesse | Rotation, arrière-plan/retour, perte réseau, mémoire limitée, fermeture/réouverture et absence de crash |
+
+## Tests sur Smart TV / télécommande
+
+- Démarrage via l'entrée Leanback et affichage paysage immersif.
+- Navigation complète au D-pad : focus visible, ordre logique, activation et retour.
+- Défilement de catalogue, sélection de pays, changement de source et ouverture d'une chaîne.
+- Lecture, commandes Media3, erreur de flux et nouvelle tentative.
+- Vérifier que les parcours TV ne régressent pas après les changements de présentation mobile.
+
+## Critères de validation
+
+- Tous les tests automatisés passent sur le commit candidat.
+- L'APK Debug est généré et téléchargeable.
+- Chaque scénario appareil requis est exécuté sur le téléphone et, séparément, sur une Smart TV.
+- Aucun scénario ne provoque fermeture forcée, perte de favoris/historique/chaînes, blocage permanent ou régression de navigation.
+- Toute fonction impossible à tester sur l'appareil est explicitement marquée « non testée », jamais « réussie ».
