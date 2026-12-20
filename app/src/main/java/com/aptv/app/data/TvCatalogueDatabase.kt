@@ -57,6 +57,9 @@ internal class TvListConverters {
     }.getOrDefault(emptyList())
 }
 
+@Entity(tableName = "tv_playlists", primaryKeys = ["url"])
+internal data class TvPlaylistEntity(val url: String, val name: String)
+
 @Dao
 internal interface TvChannelDao {
     @Query("SELECT * FROM tv_channels WHERE libraryKey = :key ORDER BY name COLLATE NOCASE, url")
@@ -76,9 +79,24 @@ internal interface TvChannelDao {
         deleteLibrary(key)
         if (channels.isNotEmpty()) insertAll(channels)
     }
+
+    @Query("SELECT * FROM tv_playlists ORDER BY name COLLATE NOCASE, url")
+    suspend fun getPlaylists(): List<TvPlaylistEntity>
+
+    @Query("DELETE FROM tv_playlists")
+    suspend fun deletePlaylists()
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPlaylists(playlists: List<TvPlaylistEntity>)
+
+    @androidx.room.Transaction
+    suspend fun replacePlaylists(playlists: List<TvPlaylistEntity>) {
+        deletePlaylists()
+        if (playlists.isNotEmpty()) insertPlaylists(playlists)
+    }
 }
 
-@Database(entities = [TvChannelEntity::class], version = 1, exportSchema = true)
+@Database(entities = [TvChannelEntity::class, TvPlaylistEntity::class], version = 1, exportSchema = true)
 @TypeConverters(TvListConverters::class)
 internal abstract class TvDatabase : RoomDatabase() {
     abstract fun channels(): TvChannelDao
@@ -111,6 +129,39 @@ internal object TvCatalogueRepository {
                 preferences.edit().putBoolean(marker, true).commit()
             }
             dao.getAll(key).map { it.toChannel() }
+        }
+    }
+
+    fun readPlaylists(context: Context): List<com.aptv.app.ui.SavedTvPlaylist> = runBlocking {
+        withContext(Dispatchers.IO) {
+            val db = TvDatabase.get(context)
+            val prefs = context.getSharedPreferences("aptv_live_tv", Context.MODE_PRIVATE)
+            if (!prefs.getBoolean("room_playlists_migrated", false)) {
+                val legacy = runCatching {
+                    val array = JSONArray(prefs.getString("library_playlists", "[]"))
+                    (0 until array.length()).mapNotNull { i ->
+                        val item = array.optJSONObject(i) ?: return@mapNotNull null
+                        val url = item.optString("url")
+                        if (!url.startsWith("http://") && !url.startsWith("https://")) return@mapNotNull null
+                        TvPlaylistEntity(url, item.optString("name", "Ma playlist"))
+                    }
+                }.getOrDefault(emptyList())
+                db.channels().replacePlaylists(legacy)
+                prefs.edit().putBoolean("room_playlists_migrated", true).commit()
+            }
+            db.channels().getPlaylists().map { com.aptv.app.ui.SavedTvPlaylist(it.name, it.url) }
+        }
+    }
+
+    fun writePlaylists(context: Context, playlists: List<com.aptv.app.ui.SavedTvPlaylist>) {
+        runBlocking {
+            withContext(Dispatchers.IO) {
+                TvDatabase.get(context).channels().replacePlaylists(
+                    playlists.distinctBy { it.url }.map { TvPlaylistEntity(it.url, it.name) }
+                )
+                context.getSharedPreferences("aptv_live_tv", Context.MODE_PRIVATE)
+                    .edit().putBoolean("room_playlists_migrated", true).commit()
+            }
         }
     }
 
@@ -152,8 +203,11 @@ internal object TvCatalogueRepository {
                 libraries.put(key, array)
             }
             root.put("libraries", libraries)
-            val prefs = context.getSharedPreferences("aptv_live_tv", Context.MODE_PRIVATE)
-            root.put("playlists", prefs.getString("library_playlists", "[]"))
+            val playlistArray = JSONArray()
+            db.channels().getPlaylists().forEach { playlist ->
+                playlistArray.put(JSONObject().put("name", playlist.name).put("url", playlist.url))
+            }
+            root.put("playlists", playlistArray.toString())
             root.toString()
         }
         }
@@ -192,15 +246,20 @@ internal object TvCatalogueRepository {
             runBlocking {
                 withContext(Dispatchers.IO) {
                     val db = TvDatabase.get(context)
+                    val playlistEntities = (0 until validPlaylists.length()).mapNotNull { i ->
+                        val item = validPlaylists.optJSONObject(i) ?: return@mapNotNull null
+                        TvPlaylistEntity(item.optString("url"), item.optString("name", "Ma playlist"))
+                    }
                     db.withTransaction {
                         parsed.forEach { (key, channels) ->
                             db.channels().replaceLibrary(key, channels.map { TvChannelEntity.from(key, it) })
                         }
+                        db.channels().replacePlaylists(playlistEntities)
                     }
                     val prefs = context.getSharedPreferences("aptv_live_tv", Context.MODE_PRIVATE)
-                    val editor = prefs.edit().putString("library_playlists", validPlaylists.toString())
+                    val editor = prefs.edit()
                     keys.forEach { editor.putBoolean("room_migrated_$it", true) }
-                    editor.commit()
+                    editor.putBoolean("room_playlists_migrated", true).commit()
                 }
             }
         }
