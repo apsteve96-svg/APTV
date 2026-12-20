@@ -443,6 +443,8 @@ private suspend fun downloadPlaylistToCache(
     val validators = runCatching { metadata.readLines() }.getOrDefault(emptyList())
     if (part.isFile && validators.getOrNull(2) == "COMPLETE:${part.length()}" && part.length() > 0L) return@withContext part
     val validator = validators.firstOrNull().orEmpty().ifBlank { validators.getOrNull(1).orEmpty() }
+    // Without an entity validator, resuming could concatenate two different playlist versions.
+    if (offset > 0L && validator.isBlank()) { part.delete(); offset = 0L }
     val connection = URL(address).openConnection() as HttpURLConnection
     try {
         connection.connectTimeout = 12_000
@@ -451,7 +453,7 @@ private suspend fun downloadPlaylistToCache(
         connection.setRequestProperty("User-Agent", "APTV/3.0 Android")
         if (offset > 0L) {
             connection.setRequestProperty("Range", "bytes=$offset-")
-            if (validator.isNotBlank()) connection.setRequestProperty("If-Range", validator)
+            connection.setRequestProperty("If-Range", validator)
         }
         val code = connection.responseCode
         if (code == 416) {
