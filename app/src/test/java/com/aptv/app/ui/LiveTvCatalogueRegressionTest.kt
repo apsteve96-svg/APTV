@@ -61,15 +61,16 @@ class LiveTvCatalogueRegressionTest {
 
     @Test fun legacySharedPreferencesLibraryMigratesWithoutLosingChannels() {
         val legacy = """[{"name":"Old channel","url":"https://legacy.example/live.m3u8","group":"News","tvgId":"old.id"}]"""
-        context.getSharedPreferences("aptv_live_tv", 0).edit().putString("legacy_catalogue", legacy).commit()
+        val preferences = context.getSharedPreferences("aptv_live_tv", 0)
+        preferences.edit().putString("legacy_catalogue", legacy).commit()
 
         val migrated = LiveTvStore.readChannels(context, "legacy_catalogue")
 
         assertEquals(1, migrated.size)
         assertEquals("Old channel", migrated.single().name)
         assertEquals("News", migrated.single().group)
-        assertTrue(java.io.File(context.filesDir, "legacy_catalogue.json").isFile)
-        assertNull(context.getSharedPreferences("aptv_live_tv", 0).getString("legacy_catalogue", null))
+        assertTrue(preferences.getBoolean("room_migrated_legacy_catalogue", false))
+        assertNull(preferences.getString("legacy_catalogue", null))
     }
 
     @Test fun savedPlaylistsRoundTripAndRejectInvalidUrls() {
