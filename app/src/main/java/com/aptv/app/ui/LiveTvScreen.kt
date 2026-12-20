@@ -509,7 +509,7 @@ private suspend fun downloadPlaylistToCache(
 }
 
 /** Parses a completed M3U file and commits bounded batches progressively. */
-private suspend fun parsePlaylistFileInBatches(
+internal suspend fun parsePlaylistFileInBatches(
     file: java.io.File,
     onBatch: suspend (List<LiveChannel>) -> Unit
 ): Int = withContext(Dispatchers.IO) {
