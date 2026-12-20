@@ -316,11 +316,17 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     fun toggleFavorite(channel: LiveChannel) {
         favorites = if (favorites.any { it.url == channel.url }) favorites.filterNot { it.url == channel.url }
             else (listOf(channel) + favorites).take(500)
-        LiveTvStore.writeChannels(context, "library_favorites", favorites)
+        val savedFavorites = favorites
+        scope.launch(Dispatchers.IO) {
+            LiveTvStore.writeChannels(context, "library_favorites", savedFavorites)
+        }
     }
     fun recordRecent(channel: LiveChannel) {
         recent = (listOf(channel) + recent.filterNot { it.url == channel.url }).take(50)
-        LiveTvStore.writeChannels(context, "library_recent", recent)
+        val savedRecent = recent
+        scope.launch(Dispatchers.IO) {
+            LiveTvStore.writeChannels(context, "library_recent", savedRecent)
+        }
     }
 
     fun mergeChannels(incoming: List<LiveChannel>) {
