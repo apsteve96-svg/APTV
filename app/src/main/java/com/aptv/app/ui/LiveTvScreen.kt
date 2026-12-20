@@ -59,6 +59,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
@@ -439,6 +441,7 @@ private suspend fun downloadPlaylistToCache(
     var offset = if (part.isFile) part.length() else 0L
     if (offset > maxBytes) { part.delete(); offset = 0L }
     val validators = runCatching { metadata.readLines() }.getOrDefault(emptyList())
+    if (part.isFile && validators.getOrNull(2) == "COMPLETE:${part.length()}" && part.length() > 0L) return@withContext part
     val validator = validators.firstOrNull().orEmpty().ifBlank { validators.getOrNull(1).orEmpty() }
     val connection = URL(address).openConnection() as HttpURLConnection
     try {
@@ -485,12 +488,17 @@ private suspend fun downloadPlaylistToCache(
                     total += n
                     if (total > maxBytes) error("La playlist dépasse la limite de 12 Mo.")
                     output.write(buffer, 0, n)
-                    if (total % (128 * 1024) < n) withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { onProgress(total, if (declared > 0) offset + declared else -1L) }
+                    if (total % (128 * 1024) < n) {
+                        output.flush()
+                        output.fd.sync()
+                        withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { onProgress(total, if (declared > 0) offset + declared else -1L) }
+                    }
                 }
                 output.fd.sync()
             }
         }
         if (part.length() == 0L) error("La playlist téléchargée est vide.")
+        metadata.appendText("COMPLETE:${part.length()}\\n")
         val firstLine = part.bufferedReader(Charsets.UTF_8).use { it.readLine().orEmpty() }.trimStart()
         if (firstLine.startsWith("<!doctype html", true) || firstLine.startsWith("<html", true)) {
             part.delete()
@@ -1196,8 +1204,11 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                         scope.launch {
                             val candidates = filteredChannels.take(20)
                             val checked = coroutineScope {
+                                val semaphore = Semaphore(4)
                                 candidates.map { channel ->
-                                    async(Dispatchers.IO) { channel.url to probeChannelAvailability(channel.url) }
+                                    async(Dispatchers.IO) {
+                                        semaphore.withPermit { channel.url to probeChannelAvailability(channel.url) }
+                                    }
                                 }.awaitAll().toMap()
                             }
                             availability = availability + checked
