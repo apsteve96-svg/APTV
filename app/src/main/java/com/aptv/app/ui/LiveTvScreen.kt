@@ -82,82 +82,24 @@ internal data class SavedTvPlaylist(val name: String, val url: String)
 
 internal object LiveTvStore {
     private const val PREFS = "aptv_live_tv"
-    private fun prefs(context: Context) =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    fun get(context: Context, key: String, fallback: String = ""): String =
-        prefs(context).getString(key, fallback) ?: fallback
-
-    fun save(context: Context, values: Map<String, String>) {
-        prefs(context).edit().apply {
-            values.forEach { (key, value) -> putString(key, value) }
-        }.apply()
-    }
-
-    // Keep channel libraries in app-private files instead of SharedPreferences.
-    // Large world catalogues can otherwise inflate the preferences XML and cause
-    // slow startup or memory pressure when the TV screen is reopened.
-    fun readChannels(context: Context, key: String): List<LiveChannel> {
-        val file = java.io.File(context.filesDir, "$key.json")
-        val raw = runCatching {
-            if (file.isFile) file.readText(Charsets.UTF_8) else get(context, key)
-        }.getOrDefault("")
-        if (raw.isBlank()) return emptyList()
-        val parsed = runCatching {
-            val array = JSONArray(raw)
-            (0 until array.length()).mapNotNull { index ->
-                val item = array.optJSONObject(index) ?: return@mapNotNull null
-                val url = item.optString("url")
-                if (!url.startsWith("http://") && !url.startsWith("https://")) return@mapNotNull null
-                LiveChannel(
-                    name = item.optString("name", "Chaîne"),
-                    url = url,
-                    group = item.optString("group", "Chaînes"),
-                    tvgId = item.optString("tvgId"),
-                    source = item.optString("source", "Playlist"),
-                    countryCode = item.optString("countryCode"),
-                    countryName = item.optString("countryName"),
-                    regionNames = item.optJSONArray("regionNames")?.let { values -> (0 until values.length()).map { values.optString(it) } } ?: emptyList(),
-                    categoryNames = item.optJSONArray("categoryNames")?.let { values -> (0 until values.length()).map { values.optString(it) } } ?: emptyList(),
-                    languageCodes = item.optJSONArray("languageCodes")?.let { values -> (0 until values.length()).map { values.optString(it) } } ?: emptyList()
-                )
-            }
-        }.getOrDefault(emptyList())
-        // One-time migration: preserve the complete old library before removing
-        // its potentially large SharedPreferences entry.
-        if (!file.isFile && parsed.isNotEmpty()) {
-            writeChannels(context, key, parsed)
-            prefs(context).edit().remove(key).apply()
-        }
-        return parsed
-    }
-
-    fun writeChannels(context: Context, key: String, channels: List<LiveChannel>) {
-        val array = JSONArray()
-        channels.forEach { channel ->
-            array.put(
-                JSONObject()
-                    .put("name", channel.name)
-                    .put("url", channel.url)
-                    .put("group", channel.group)
-                    .put("tvgId", channel.tvgId)
-                    .put("source", channel.source)
-                    .put("countryCode", channel.countryCode)
-                    .put("countryName", channel.countryName)
-                    .put("regionNames", JSONArray(channel.regionNames))
-                    .put("categoryNames", JSONArray(channel.categoryNames))
-                    .put("languageCodes", JSONArray(channel.languageCodes))
-            )
-        }
-        val target = java.io.File(context.filesDir, "$key.json")
-        val temporary = java.io.File(context.filesDir, "$key.json.tmp")
-        temporary.writeText(array.toString(), Charsets.UTF_8)
-        if (!temporary.renameTo(target)) {
-            target.writeText(temporary.readText(Charsets.UTF_8), Charsets.UTF_8)
-            temporary.delete()
+    private val revisions = java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicLong>()
+    private val acceptedRevisions = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val writeLock = Any()
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    fun get(context: Context, key: String, fallback: String = ""): String = prefs(context).getString(key, fallback) ?: fallback
+    fun save(context: Context, values: Map<String, String>) { prefs(context).edit().apply { values.forEach { (key, value) -> putString(key, value) } }.apply() }
+    fun nextRevision(key: String): Long = revisions.getOrPut(key) { java.util.concurrent.atomic.AtomicLong(0) }.incrementAndGet()
+    fun readChannels(context: Context, key: String): List<LiveChannel> = com.aptv.app.data.TvCatalogueRepository.read(context, key)
+    fun writeChannels(context: Context, key: String, channels: List<LiveChannel>) = writeChannels(context, key, nextRevision(key), channels)
+    fun writeChannels(context: Context, key: String, revision: Long, channels: List<LiveChannel>) {
+        synchronized(writeLock) {
+            if (revision < (acceptedRevisions[key] ?: 0L)) return
+            com.aptv.app.data.TvCatalogueRepository.write(context, key, channels)
+            acceptedRevisions[key] = revision
         }
     }
-
+    fun exportBackup(context: Context): String = com.aptv.app.data.TvCatalogueRepository.exportBackup(context)
+    fun restoreBackup(context: Context, json: String): Int = com.aptv.app.data.TvCatalogueRepository.restoreBackup(context, json)
     fun readPlaylists(context: Context): List<SavedTvPlaylist> {
         val raw = get(context, "library_playlists")
         if (raw.isBlank()) return emptyList()
@@ -171,12 +113,9 @@ internal object LiveTvStore {
             }
         }.getOrDefault(emptyList())
     }
-
     fun writePlaylists(context: Context, playlists: List<SavedTvPlaylist>) {
         val array = JSONArray()
-        playlists.forEach { playlist ->
-            array.put(JSONObject().put("name", playlist.name).put("url", playlist.url))
-        }
+        playlists.forEach { array.put(JSONObject().put("name", it.name).put("url", it.url)) }
         save(context, mapOf("library_playlists" to array.toString()))
     }
 }
