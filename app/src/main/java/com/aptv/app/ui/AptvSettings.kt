@@ -232,8 +232,8 @@ private fun SettingsContent(
                 }
                 InfoLine(tr(language, "settings_gpu_compat"), if (deviceProfile.supportsGpuEffects) tr(language, "settings_compatible") else tr(language, "settings_limited"))
                 Note(deviceProfile.reason)
-                Note("Le mode IA reste désactivé : aucun modèle neuronal temps réel n’est encore intégré ni validé. La réduction du bruit et la netteté spatiale avancée nécessitent un traitement dédié.")
-                Note("La qualité vidéo se choisit dans le lecteur, parmi les résolutions réellement proposées par le flux.")
+                Note(tr(language, "settings_ai_note"))
+                Note(tr(language, "settings_quality_note"))
             }
 
             SettingsCategory.BUFFER -> {
@@ -261,10 +261,10 @@ private fun SettingsContent(
                     description = tr(language, "settings_reconnect_desc"),
                     checked = settings.automaticReconnect
                 ) { update(settings.copy(automaticReconnect = it)) }
-                InfoLine("Qualité vidéo", "Automatique")
-                InfoLine("Adaptation au réseau", "Activée")
-                Note("La qualité et le débit sont ajustés par la sélection adaptative Media3. Le décalage de 30 s est une cible de lecture en retard sur le direct, pas 30 s de téléchargement garanti. Les flux sans fenêtre DVR peuvent l'ignorer.")
-                Note("Changer de profil pendant une lecture relance brièvement le lecteur à la même position.")
+                InfoLine(tr(language, "settings_quality"), tr(language, "settings_auto"))
+                InfoLine(tr(language, "settings_network_adaptation"), tr(language, "settings_enabled"))
+                Note(tr(language, "settings_buffer_note"))
+                Note(tr(language, "settings_profile_note"))
             }
 
             SettingsCategory.BROWSER -> {
@@ -315,7 +315,7 @@ private fun SettingsContent(
                 InfoLine(tr(language, "settings_android"), Build.VERSION.RELEASE)
                 Text(tr(language, "settings_github_diagnostics"), color = AptvColors.Turquoise, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "Pour transmettre automatiquement les erreurs à GitHub, colle une fois un jeton finement limité au dépôt APTV, avec la permission Issues : Read and write. Le jeton est chiffré dans le stockage sécurisé Android et n'est jamais ajouté au code source.",
+                    tr(language, "settings_github_help"),
                     color = AptvColors.TextMuted,
                     fontSize = 12.sp,
                     lineHeight = 18.sp
