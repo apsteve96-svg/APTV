@@ -536,10 +536,14 @@ private fun PlayerScreen(
             else -> null
         }
 
-        val builder = MediaItem.Builder().setUri(Uri.parse(cleanUrl))
+        val builder = MediaItem.Builder()
+            .setMediaId(cleanUrl)
+            .setUri(Uri.parse(cleanUrl))
         if (mime != null) builder.setMimeType(mime)
 
-        player.setMediaItem(builder.build())
+        // ResumeStore only records finite VOD positions; live items are never saved.
+        val resumePositionMs = com.aptv.app.player.ResumeStore.get(context, cleanUrl)
+        player.setMediaItem(builder.build(), resumePositionMs)
         if (settings.saveHistory) {
             com.aptv.app.data.VideoHistory.add(context, cleanUrl)
         }
