@@ -77,3 +77,55 @@ Ce plan couvre les fonctions historiques et les changements de catalogue, de lec
 - Télécharger un fichier depuis FawaNews et depuis un site tiers ; vérifier le comportement du navigateur, les permissions et l'absence de crash.
 - Rejouer les scénarios FawaNews : lecteur intégré, flux HLS/DASH, lecteur avec iframe, changement de source, publicité/popup, retour arrière et navigation.
 - Sur une version Android System WebView sans `WEB_MESSAGE_LISTENER`, vérifier que l'application ne réexpose pas une interface JavaScript moins sûre ; la détection réseau native doit rester opérationnelle.
+
+
+## Lecteur Media3 — matrice de résistance
+
+### Tests automatisés
+- Profils de tampon : bornes positives, ordre min/max, délais de démarrage et reprise cohérents.
+- Reprise VOD : position sauvegardée, relue depuis les préférences persistantes et indépendante par URL.
+- Changements rapides : les positions de deux médias VOD restent indépendantes.
+- Flux en direct : aucune position VOD n'est sauvegardée.
+- Vidéo courte ou presque terminée : aucune reprise inutile.
+- Identité média : chaque élément chargé reçoit un `mediaId` stable correspondant à son URL.
+
+### Tests réels obligatoires sur téléphone
+1. **Changements rapides de chaîne**
+   - Enchaîner 30 changements rapides, puis 100 changements en navigation continue.
+   - Alterner flux HLS, DASH et MP4 ; vérifier absence d'image/son de l'ancienne chaîne après transition.
+   - Vérifier que les événements tardifs d'une ancienne lecture ne remplacent pas le titre, l'état ou le diagnostic du média courant.
+   - Répéter avec réseau faible et télécommande/clavier sur Android TV.
+
+2. **HLS et DASH instables**
+   - Tester manifeste valide, segments lents, segment 404, manifeste invalide, flux interrompu et flux géobloqué.
+   - Vérifier BUFFERING/READY/ERROR, absence de boucle de chargement infinie et possibilité de relancer.
+   - Comparer les profils STABLE, FAST_START, LOW_LATENCY et ECONOMY.
+   - Tester une résolution adaptative avec variation du débit et vérifier que le mode Auto change de qualité sans figer le lecteur.
+
+3. **Réseau et reconnexion**
+   - Couper/rétablir Wi-Fi, basculer Wi-Fi/données mobiles et activer/désactiver le mode avion pendant la lecture.
+   - Tester perte DNS, serveur hors ligne, timeout, HTTP 403/404/500 et coupure pendant un segment.
+   - Vérifier le retour à READY après reconnexion, sinon afficher une erreur exploitable et permettre une nouvelle tentative manuelle.
+   - Vérifier que le paramètre de reconnexion automatique est réellement appliqué ; ne pas le considérer comme validé par la seule présence du réglage.
+
+4. **Fermeture et redémarrage**
+   - Lire une VOD plus de 2 minutes, attendre une sauvegarde, fermer l'application normalement, puis la relancer.
+   - Vérifier la reprise à la dernière position enregistrée, et non au début.
+   - Répéter après arrêt forcé et redémarrage du téléphone ; noter que l'arrêt forcé peut empêcher le dernier événement de sauvegarde.
+   - Vérifier qu'un flux live repart au début/à sa position live et qu'une vidéo terminée ne reprend pas près de la fin.
+
+5. **Qualité, audio et sous-titres**
+   - Tester Auto et chaque résolution disponible sur HLS/DASH adaptatif.
+   - Changer plusieurs fois de qualité pendant la lecture et vérifier la reprise sans écran noir.
+   - Sélectionner chaque piste audio disponible, revenir à Auto, puis tester une piste audio absente/incompatible.
+   - Activer, changer et désactiver les sous-titres ; vérifier les pistes WebVTT/TTML/CEA si proposées par la source.
+   - Changer de chaîne et confirmer que les choix précédents ne s'appliquent pas à tort à une piste incompatible.
+
+6. **Téléphone ↔ Cast ↔ téléphone**
+   - Démarrer en local, transférer vers Google Cast, vérifier le son/l'image et l'état distant.
+   - Reprendre la lecture sur le téléphone, puis transférer de nouveau.
+   - Répéter pendant pause, buffering et changement de chaîne.
+   - Tester perte du Wi-Fi, déconnexion du récepteur et récepteur indisponible ; le lecteur local doit rester récupérable.
+   - Tester DLNA séparément : son comportement et ses capacités ne sont pas identiques à Google Cast.
+
+**Critère de validation :** aucune régression bloquante, aucun crash, état de lecture cohérent, reprise VOD vérifiée et retour local/Cast fonctionnel. Les essais de réseau, codecs, pistes et récepteurs doivent être réalisés sur des appareils physiques avec des flux de test autorisés.
