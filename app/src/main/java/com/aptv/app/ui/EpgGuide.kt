@@ -293,22 +293,22 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>, language: AppLangua
             if (sources.isNotEmpty()) {
                 Text("${tr(language, "epg_sources_saved")} · ${sources.size}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 sources.forEach { source ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text(source.name, color = Color(0xFF19D4C5), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                            Text("${source.count} programmes · ${source.url}", color = Color(0xFF9AA8BB), fontSize = 9.sp, maxLines = 1)
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(source.name, color = Color(0xFF19D4C5), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, softWrap = true)
+                        Text("${source.count} programmes · ${source.url}", color = Color(0xFF9AA8BB), fontSize = 10.sp, softWrap = true)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TextButton(onClick = {
+                                url = source.url
+                                name = source.name
+                            }) { Text(tr(language, "edit")) }
+                            TextButton(onClick = {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) { TvEpgRepository.removeSource(context, source.url) }
+                                    reloadSources()
+                                    message = tr(language, "epg_source_removed")
+                                }
+                            }) { Text(tr(language, "delete")) }
                         }
-                        TextButton(onClick = {
-                            url = source.url
-                            name = source.name
-                        }) { Text(tr(language, "edit")) }
-                        TextButton(onClick = {
-                            scope.launch {
-                                withContext(Dispatchers.IO) { TvEpgRepository.removeSource(context, source.url) }
-                                reloadSources()
-                                message = tr(language, "epg_source_removed")
-                            }
-                        }) { Text(tr(language, "delete")) }
                     }
                 }
             }
