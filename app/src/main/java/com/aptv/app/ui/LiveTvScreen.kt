@@ -43,6 +43,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -638,6 +643,9 @@ internal suspend fun probeChannelAvailability(address: String): String = withCon
 @Composable
 fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language: AppLanguage = AppLanguage.FRENCH) {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val compactWidth = configuration.screenWidthDp < 360
+    val largeText = configuration.fontScale >= 1.25f
     val scope = rememberCoroutineScope()
     val savedReceiver = remember { LiveTvStore.get(context, "receiver") }
     val savedPlaylist = remember { LiveTvStore.get(context, "playlist") }
@@ -929,8 +937,8 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         modifier = Modifier.fillMaxSize()
             .background(Color(0xFF070B16))
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = if (tvMode) 32.dp else 16.dp, vertical = if (tvMode) 28.dp else 18.dp),
-        verticalArrangement = Arrangement.spacedBy(if (tvMode) 18.dp else 14.dp)
+            .padding(horizontal = when { tvMode -> 32.dp; compactWidth -> 10.dp; else -> 16.dp }, vertical = if (tvMode) 28.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (tvMode) 18.dp else if (largeText) 18.dp else 12.dp)
     ) {
         Card(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF14233B)),
@@ -1138,7 +1146,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
 
         // Keep EPG composition bounded; the full catalogue can contain thousands
         // of entries and is browsed through the bounded channel list below.
-        EpgGuideSection(channels.map { TvGuideChannel(it.name, it.url, it.tvgId) })
+        EpgGuideSection(channels.map { TvGuideChannel(it.name, it.url, it.tvgId) }, language)
 
         Card(
             colors = CardDefaults.cardColors(
@@ -1269,14 +1277,11 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                 "Affichage de ${minOf(filteredChannels.size, displayLimit)} chaîne(s) sur ${filteredChannels.size}.",
                 color = Color(0xFF9AA8BB), fontSize = 11.sp
             )
-            LazyColumn(
-                modifier = Modifier.fillMaxWidth().heightIn(max = if (tvMode) 620.dp else 520.dp),
+            Column(
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                items(
-                    items = filteredChannels.take(displayLimit),
-                    key = { channel -> channel.url }
-                ) { channel ->
+                filteredChannels.take(displayLimit).forEach { channel ->
                     val isFavorite = favorites.any { it.url == channel.url }
                     var channelFocused by remember(channel.url) { mutableStateOf(false) }
                     Card(
@@ -1288,6 +1293,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                                 Modifier.weight(1f)
                                     .border(if (channelFocused) 2.dp else 0.dp, if (channelFocused) Color(0xFF19D4C5) else Color.Transparent, RoundedCornerShape(8.dp))
                                     .onFocusChanged { channelFocused = it.isFocused }
+                                    .semantics { contentDescription = "Lire ${channel.name}"; role = Role.Button }
                                     .clickable { play(channel) }
                                     .padding(6.dp)
                             ) {
