@@ -121,10 +121,27 @@ private suspend fun importXmlTv(
             setInput(bounded, null)
         }
         val batch = ArrayList<TvEpgRepository.ProgramRow>(500)
+        val channelsByName = libraryChannels.associateBy { it.name.normalizedEpgName() }
+        val channelAliases = HashMap<String, String>()
         var event = parser.eventType
         var processed = 0
         while (event != XmlPullParser.END_DOCUMENT) {
-            if (event == XmlPullParser.START_TAG && parser.name == "programme") {
+            if (event == XmlPullParser.START_TAG && parser.name == "channel") {
+                val xmlId = parser.getAttributeValue(null, "id").orEmpty().trim()
+                var guideDisplayName = ""
+                var nested = parser.next()
+                while (nested != XmlPullParser.END_DOCUMENT &&
+                    !(nested == XmlPullParser.END_TAG && parser.name == "channel")) {
+                    if (nested == XmlPullParser.START_TAG && parser.name == "display-name" && guideDisplayName.isBlank()) {
+                        guideDisplayName = readXmlText(parser).trim()
+                    }
+                    nested = parser.next()
+                }
+                val matched = channelsByName[guideDisplayName.normalizedEpgName()]
+                if (xmlId.isNotBlank() && matched != null) {
+                    channelAliases[xmlId] = matched.tvgId.ifBlank { matched.name.normalizedEpgName() }
+                }
+            } else if (event == XmlPullParser.START_TAG && parser.name == "programme") {
                 val channel = parser.getAttributeValue(null, "channel").orEmpty().trim()
                 val start = parseXmlTvDate(parser.getAttributeValue(null, "start").orEmpty())
                 val stop = parseXmlTvDate(parser.getAttributeValue(null, "stop").orEmpty())
@@ -142,8 +159,10 @@ private suspend fun importXmlTv(
                     nested = parser.next()
                 }
                 if (channel.isNotBlank() && title.isNotBlank() && start != null && stop != null && stop > start) {
-                    batch += TvEpgRepository.ProgramRow(address, importId, channelAliases[channel] ?: channel, title.take(500),
-                        description.take(3000), start, stop)
+                    batch += TvEpgRepository.ProgramRow(
+                        address, importId, channelAliases[channel] ?: channel,
+                        title.take(500), description.take(3000), start, stop
+                    )
                     processed++
                     if (batch.size >= 500) {
                         TvEpgRepository.insertPrograms(context, batch.toList())
