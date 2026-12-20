@@ -224,9 +224,11 @@ internal object TvEpgRepository {
         if (channelIds.isEmpty()) return emptyList()
         val dao = TvDatabase.get(context).channels()
         val rows = ArrayList<TvEpgProgrammeEntity>()
-        channelIds.distinct().chunked(400).forEach { chunk ->
+        val chunks = channelIds.distinct().chunked(400)
+        val perChunkLimit = (limit / chunks.size.coerceAtLeast(1)).coerceAtLeast(1)
+        chunks.forEach { chunk ->
             if (rows.size < limit) {
-                rows += dao.searchEpgProgrammes(chunk, from, to, query, limit - rows.size)
+                rows += dao.searchEpgProgrammes(chunk, from, to, query, minOf(perChunkLimit, limit - rows.size))
             }
         }
         return rows.distinctBy { "${it.sourceUrl}|${it.channelId}|${it.start}|${it.title}" }
