@@ -3,6 +3,8 @@ package com.aptv.app.i18n
 import android.content.Context
 import java.util.Locale
 
+fun AppLanguage.isRightToLeft(): Boolean = this == AppLanguage.ARABIC
+
 enum class AppLanguage(val code: String, val nativeName: String) {
     FRENCH("fr", "Français"),
     ENGLISH("en", "English"),
