@@ -332,16 +332,21 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         }
     }
 
-    fun mergeChannels(incoming: List<LiveChannel>) {
+    fun mergeChannels(incoming: List<LiveChannel>): Int {
         val merged = (channels + incoming).distinctBy { it.url }.take(10_000)
         channels = merged
         // Persist large catalogues away from the UI thread.
         scope.launch(Dispatchers.IO) {
             LiveTvStore.writeChannels(context, "library_channels", merged)
         }
+        return merged.size
     }
 
     fun load(url: String, sourceLabel: String = "Playlist", regionLabel: String = "Personnelle") {
+        if (!libraryLoaded) {
+            message = "Patientez pendant le chargement de votre bibliothèque TV."
+            return
+        }
         val clean = url.trim()
         if (!clean.startsWith("http://") && !clean.startsWith("https://")) {
             message = "Saisissez une adresse HTTP ou HTTPS valide."
@@ -353,10 +358,10 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
             runCatching { downloadPlaylist(clean) }
                 .onSuccess { result ->
                     val attributed = result.map { it.copy(group = "$sourceLabel · $regionLabel · ${it.group}") }
-                    mergeChannels(attributed)
+                    val totalChannels = mergeChannels(attributed)
                     playlistUrl = clean
                     LiveTvStore.save(context, mapOf("playlist" to clean))
-                    message = "${result.size} chaîne(s) importée(s) depuis $sourceLabel ($regionLabel) · ${channels.size} chaînes cumulées."
+                    message = "${result.size} chaîne(s) importée(s) depuis $sourceLabel ($regionLabel) · $totalChannels chaînes cumulées."
                 }
                 .onFailure { error ->
                     message = error.message ?: "Impossible de charger la playlist."
@@ -366,13 +371,17 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     }
 
     fun loadFamelack(countryCode: String) {
+        if (!libraryLoaded) {
+            message = "Patientez pendant le chargement de votre bibliothèque TV."
+            return
+        }
         loading = true
         message = "Chargement du catalogue Famelack…"
         scope.launch {
             runCatching { downloadFamelackCountry(countryCode) }
                 .onSuccess { result ->
-                    mergeChannels(result)
-                    message = "${result.size} flux Famelack ajoutés ou déjà présents · ${channels.size} flux cumulés."
+                    val totalChannels = mergeChannels(result)
+                    message = "${result.size} flux Famelack ajoutés ou déjà présents · $totalChannels flux cumulés."
                 }
                 .onFailure { error ->
                     message = error.message ?: "Impossible de charger le catalogue Famelack."
@@ -381,7 +390,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         }
     }
 
-    LaunchedEffect(search, selectedGroup, libraryTab) { displayLimit = 100 }
+    LaunchedEffect(search, selectedGroup, libraryTab, catalogSource) { displayLimit = 100 }
 
     // Read the local library off the UI thread. Large imported catalogues must
     // never be parsed synchronously during Compose screen creation.
