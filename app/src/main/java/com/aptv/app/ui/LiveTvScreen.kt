@@ -481,12 +481,25 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     }
 
     fun mergeChannels(incoming: List<LiveChannel>): Int {
-        val merged = (channels + incoming).distinctBy { it.url }.take(10_000)
+        val existing = channels.associateBy { it.url }
+        val merged = (channels + incoming).groupBy { it.url }.map { (_, versions) ->
+            val prior = existing[versions.first().url] ?: versions.first()
+            val latest = versions.last()
+            latest.copy(
+                name = latest.name.ifBlank { prior.name },
+                group = latest.group.takeIf { it.isNotBlank() && it != "Chaînes" } ?: prior.group,
+                tvgId = latest.tvgId.ifBlank { prior.tvgId },
+                source = latest.source.ifBlank { prior.source },
+                countryCode = latest.countryCode.ifBlank { prior.countryCode },
+                countryName = latest.countryName.ifBlank { prior.countryName },
+                regionNames = latest.regionNames.ifEmpty { prior.regionNames },
+                categoryNames = latest.categoryNames.ifEmpty { prior.categoryNames },
+                languageCodes = latest.languageCodes.ifEmpty { prior.languageCodes }
+            )
+        }.take(10_000)
         channels = merged
-        // Persist large catalogues away from the UI thread.
-        scope.launch(Dispatchers.IO) {
-            LiveTvStore.writeChannels(context, "library_channels", merged)
-        }
+        val revision = LiveTvStore.nextRevision("library_channels")
+        scope.launch(Dispatchers.IO) { LiveTvStore.writeChannels(context, "library_channels", revision, merged) }
         return merged.size
     }
 
