@@ -141,7 +141,7 @@ private suspend fun importXmlTv(
                 }
                 val matched = channelsByName[guideDisplayName.normalizedEpgName()]
                 if (xmlId.isNotBlank() && matched != null) {
-                    channelAliases[xmlId] = matched.tvgId.ifBlank { matched.name.normalizedEpgName() }
+                    channelAliases[xmlId] = matched.tvgId.lowercase(Locale.ROOT).ifBlank { matched.name.normalizedEpgName() }
                 }
             } else if (event == XmlPullParser.START_TAG && parser.name == "programme") {
                 val channel = parser.getAttributeValue(null, "channel").orEmpty().trim()
@@ -162,7 +162,7 @@ private suspend fun importXmlTv(
                 }
                 if (channel.isNotBlank() && title.isNotBlank() && start != null && stop != null && stop > start) {
                     batch += TvEpgRepository.ProgramRow(
-                        address, importId, channelAliases[channel] ?: channel,
+                        address, importId, channelAliases[channel] ?: channel.lowercase(Locale.ROOT),
                         title.take(500), description.take(3000), start, stop
                     )
                     processed++
@@ -220,7 +220,7 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>) {
         searchJob?.cancel()
         searchJob = scope.launch {
             val ids = channels.flatMap { channel ->
-                listOf(channel.tvgId, channel.name, channel.name.normalizedEpgName())
+                listOf(channel.tvgId, channel.tvgId.lowercase(Locale.ROOT), channel.name, channel.name.normalizedEpgName())
             }.filter { it.isNotBlank() }.distinct()
             val lowerBound = if (showAll) 0L else now - 6 * 60 * 60 * 1000L
             val upperBound = if (showAll) Long.MAX_VALUE else now + 7L * 24 * 60 * 60 * 1000
