@@ -125,7 +125,14 @@ fun tr(language: AppLanguage, key: String): String {
         "settings_android" to listOf("Android", "Android", "Android", "Android", "أندرويد"),
         "settings_github_diagnostics" to listOf("DIAGNOSTICS AUTOMATIQUES GITHUB", "GITHUB AUTOMATIC DIAGNOSTICS", "DIAGNÓSTICO AUTOMÁTICO GITHUB", "DIAGNÓSTICOS AUTOMÁTICOS GITHUB", "تشخيصات GitHub التلقائية"),
         "settings_github_token" to listOf("Jeton GitHub (fine-grained)", "GitHub token (fine-grained)", "Token GitHub (granular)", "Token GitHub (granular)", "رمز GitHub محدود الصلاحيات"),
-        "settings_save_enable" to listOf("Enregistrer et activer l'envoi automatique", "Save and enable automatic reporting", "Guardar e ativar o envio automático", "Guardar y activar el envío automático", "حفظ وتفعيل الإرسال التلقائي")
+        "settings_save_enable" to listOf("Enregistrer et activer l'envoi automatique", "Save and enable automatic reporting", "Guardar e ativar o envio automático", "Guardar y activar el envío automático", "حفظ وتفعيل الإرسال التلقائي"),
+        "show_more_channels" to listOf("Afficher 100 chaînes supplémentaires", "Show 100 more channels", "Mostrar mais 100 canais", "Mostrar 100 canales más", "عرض 100 قناة إضافية"),
+        "show_more_programmes" to listOf("Afficher 100 programmes supplémentaires", "Show 100 more programmes", "Mostrar mais 100 programas", "Mostrar 100 programas más", "عرض 100 برنامج إضافي"),
+        "tv_remote_hint" to listOf("Télécommande : utilisez les flèches pour parcourir, OK pour sélectionner, Retour pour revenir.", "Remote: use arrows to browse, OK to select, Back to return.", "Comando: use as setas para navegar, OK para selecionar, Voltar para regressar.", "Mando: usa las flechas para navegar, OK para seleccionar y Atrás para volver.", "جهاز التحكم: استخدم الأسهم للتنقل وOK للاختيار والرجوع للعودة."),
+        "mobile_hint" to listOf("Faites défiler pour parcourir les sources, le guide et votre bibliothèque.", "Scroll to browse sources, the guide and your library.", "Deslize para percorrer fontes, guia e biblioteca.", "Desliza para recorrer fuentes, guía y biblioteca.", "مرر الشاشة لتصفح المصادر والدليل والمكتبة."),
+        "epg_download" to listOf("Téléchargement et import par lots…", "Downloading and importing in batches…", "A transferir e importar em lotes…", "Descargando e importando por lotes…", "جارٍ التنزيل والاستيراد على دفعات…"),
+        "epg_results_count" to listOf("Résultats", "Results", "Resultados", "Resultados", "النتائج"),
+        "epg_library_count" to listOf("Bibliothèque", "Library", "Biblioteca", "Biblioteca", "المكتبة")
     )
     val index = AppLanguage.values().indexOf(language).coerceAtLeast(0)
     return translations[key]?.get(index) ?: key
