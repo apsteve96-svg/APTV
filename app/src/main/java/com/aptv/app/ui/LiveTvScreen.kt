@@ -885,7 +885,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
 
         // Keep EPG composition bounded; the full catalogue can contain thousands
         // of entries and is browsed through the bounded channel list below.
-        EpgGuideSection(channels.take(100).map { TvGuideChannel(it.name, it.url, it.tvgId) })
+        EpgGuideSection(channels.map { TvGuideChannel(it.name, it.url, it.tvgId) })
 
         Card(
             colors = CardDefaults.cardColors(
