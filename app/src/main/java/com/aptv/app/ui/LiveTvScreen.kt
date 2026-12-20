@@ -614,7 +614,7 @@ private suspend fun downloadPlaylist(address: String): List<LiveChannel> =
 /** Optional, conservative availability probe; protected endpoints are not called offline. */
 internal suspend fun probeChannelAvailability(address: String): String = withContext(Dispatchers.IO) {
     val parsed = runCatching { URL(address) }.getOrNull()
-        ?: return@withContext "Inconnu"
+        ?: return@withContext "check_status"
     if (parsed.protocol !in listOf("http", "https")) return@withContext "Inconnu"
     fun request(method: String): Int {
         val connection = parsed.openConnection() as HttpURLConnection
@@ -637,7 +637,7 @@ internal suspend fun probeChannelAvailability(address: String): String = withCon
             code == 401 || code == 403 -> "protected"
             else -> "check_status"
         }
-    }.getOrDefault("À vérifier")
+    }.getOrDefault("check_status")
 }
 
 @Composable
@@ -1253,7 +1253,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     Text(if (checkingAvailability) "…" else tr(language, "availability_probe"))
                 }
                 if (availability.isNotEmpty()) {
-                    Text("${availability.values.count { it == "Accessible" }} accessibles · ${availability.values.count { it == "Hors ligne" }} hors ligne",
+                    Text("${availability.values.count { it == "available" }} · ${tr(language, "available")} / ${availability.values.count { it == "offline" }} · ${tr(language, "offline")}",
                         color = Color(0xFF9AA8BB), fontSize = 10.sp)
                 }
             }
@@ -1314,8 +1314,8 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                                 )
                                 availability[channel.url]?.let { status ->
                                     Text("${tr(language, "availability_label")} : ${tr(language, status)}", color = when (status) {
-                                        "Accessible" -> Color(0xFF80CBC4)
-                                        "Hors ligne" -> Color(0xFFFF8A80)
+                                        "available" -> Color(0xFF80CBC4)
+                                        "offline" -> Color(0xFFFF8A80)
                                         else -> Color(0xFFFFD166)
                                     }, fontSize = 10.sp)
                                 }
@@ -1331,7 +1331,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                             }
                             TextButton(
                                 onClick = { play(channel) },
-                                modifier = Modifier.semantics { contentDescription = "Lire ${channel.name}"; role = Role.Button }
+                                modifier = Modifier.semantics { contentDescription = "${tr(language, "play_channel")} : ${channel.name}"; role = Role.Button }
                             ) {
                                 Text("▶", color = Color(0xFF19D4C5))
                             }
