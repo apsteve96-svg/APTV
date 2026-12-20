@@ -199,12 +199,14 @@ private fun SettingsContent(
                 SwitchRow(
                     title = tr(language, "settings_autoplay"),
                     description = tr(language, "settings_autoplay_desc"),
-                    checked = settings.autoplay
+                    checked = settings.autoplay,
+                    language = language
                 ) { update(settings.copy(autoplay = it)) }
                 SwitchRow(
                     title = tr(language, "settings_keep_screen"),
                     description = tr(language, "settings_keep_screen_desc"),
-                    checked = settings.keepScreenOn
+                    checked = settings.keepScreenOn,
+                    language = language
                 ) { update(settings.copy(keepScreenOn = it)) }
                 Text(tr(language, "settings_image"), color = AptvColors.Turquoise, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 val deviceProfile = remember { VideoEnhancementEngine.detectDevice(context) }
@@ -255,12 +257,14 @@ private fun SettingsContent(
                 SwitchRow(
                     title = tr(language, "settings_live_delay"),
                     description = "Activé uniquement si le flux HLS/DASH fournit une fenêtre de direct consultable.",
-                    checked = settings.liveDelayEnabled
+                    checked = settings.liveDelayEnabled,
+                    language = language
                 ) { update(settings.copy(liveDelayEnabled = it)) }
                 SwitchRow(
                     title = tr(language, "settings_reconnect"),
                     description = tr(language, "settings_reconnect_desc"),
-                    checked = settings.automaticReconnect
+                    checked = settings.automaticReconnect,
+                    language = language
                 ) { update(settings.copy(automaticReconnect = it)) }
                 InfoLine(tr(language, "settings_quality"), tr(language, "settings_auto"))
                 InfoLine(tr(language, "settings_network_adaptation"), tr(language, "settings_enabled"))
@@ -272,7 +276,8 @@ private fun SettingsContent(
                 SwitchRow(
                     title = tr(language, "settings_save_history"),
                     description = "Conserver les pages visitées et les vidéos lues.",
-                    checked = settings.saveHistory
+                    checked = settings.saveHistory,
+                    language = language
                 ) { update(settings.copy(saveHistory = it)) }
                 Button(
                     onClick = {
@@ -390,6 +395,7 @@ private fun FocusRow(
     onClick: () -> Unit,
     semanticRole: Role = Role.Button,
     semanticDescription: String? = null,
+    stateLabel: String? = null,
     content: @Composable RowScope.() -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -412,7 +418,7 @@ private fun FocusRow(
             .semantics {
                 role = semanticRole
                 if (semanticDescription != null) contentDescription = semanticDescription
-                if (semanticRole == Role.Switch) stateDescription = if (selected) "Activé" else "Désactivé"
+                if (semanticRole == Role.Switch && stateLabel != null) stateDescription = stateLabel
             }
             .clickable(onClick = onClick)
             .padding(14.dp),
@@ -442,13 +448,15 @@ private fun SwitchRow(
     title: String,
     description: String,
     checked: Boolean,
+    language: AppLanguage,
     onChange: (Boolean) -> Unit
 ) {
     FocusRow(
         selected = checked,
         onClick = { onChange(!checked) },
         semanticRole = Role.Switch,
-        semanticDescription = title
+        semanticDescription = title,
+        stateLabel = if (checked) tr(language, "settings_enabled") else tr(language, "settings_disabled")
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, color = AptvColors.TextMain, fontWeight = FontWeight.Medium)
