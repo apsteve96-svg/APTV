@@ -51,3 +51,15 @@ Ce plan couvre les fonctions historiques et les changements de catalogue, de lec
 - Chaque scénario appareil requis est exécuté sur le téléphone et, séparément, sur une Smart TV.
 - Aucun scénario ne provoque fermeture forcée, perte de favoris/historique/chaînes, blocage permanent ou régression de navigation.
 - Toute fonction impossible à tester sur l'appareil est explicitement marquée « non testée », jamais « réussie ».
+
+
+## Guide TV XMLTV — persistance et charge
+- Associer l'EPG à une bibliothèque de plus de 100 chaînes ; vérifier les chaînes au-delà du premier lot.
+- Ajouter deux URL XMLTV distinctes ; vérifier la coexistence des deux sources et l'affichage combiné.
+- Fermer complètement l'application puis la rouvrir ; vérifier que sources et programmes sont toujours présents sans nouvel import.
+- Réimporter une source : l'ancien guide reste consultable pendant le téléchargement ; après validation, le nouvel import devient actif atomiquement.
+- Simuler un XML mal formé ou une interruption réseau ; vérifier que l'import temporaire est supprimé et que le guide précédent reste intact.
+- Importer un XML.GZ volumineux ; vérifier le traitement en flux, les lots Room, les limites de taille et l'absence de chargement du fichier entier en mémoire.
+- Rechercher un titre et une description ; filtrer par nom de chaîne ; vérifier la réactivité sur un guide volumineux.
+- Supprimer une source ; vérifier que ses programmes disparaissent sans affecter les autres sources.
+- Vérifier les associations par tvg-id et par nom normalisé, y compris les chaînes sans tvg-id.
