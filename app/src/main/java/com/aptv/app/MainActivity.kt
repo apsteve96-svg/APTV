@@ -337,14 +337,16 @@ private fun APTVApp() {
             }
 
             // Keep a compact in-app player mounted while the user browses other sections.
-            if (!pipMode && page != AppPage.PLAYER && hasMediaItem && mediaController != null) {
+            if (!pipMode && page != AppPage.PLAYER && page != AppPage.LIVE_TV && hasMediaItem && mediaController != null) {
                 MiniPlayerOverlay(
                     controller = mediaController!!,
                     isPlaying = controllerPlaying,
                     onExpand = { page = AppPage.PLAYER },
                     onTogglePlayback = {
-                        if (mediaController!!.isPlaying) mediaController!!.pause()
-                        else mediaController!!.play()
+                        runCatching {
+                            val player = mediaController ?: return@runCatching
+                            if (player.isPlaying) player.pause() else player.play()
+                        }
                     },
                     onClose = {
                         mediaController?.stop()
@@ -520,32 +522,41 @@ private fun PlayerScreen(
     }
 
     fun loadStream(url: String, autoplay: Boolean) {
-        val player = controller ?: return
+        val player = controller
+        if (player == null) {
+            address = url
+            return
+        }
         val cleanUrl = url.trim()
-
-        if (!cleanUrl.startsWith("https://") &&
-            !cleanUrl.startsWith("http://")
-        ) return
-
-        val path = cleanUrl.substringBefore("?").lowercase()
-        val mime = when {
-            path.endsWith(".m3u8") -> MimeTypes.APPLICATION_M3U8
-            path.endsWith(".mpd") -> MimeTypes.APPLICATION_MPD
-            else -> null
+        if (!cleanUrl.startsWith("https://", true) && !cleanUrl.startsWith("http://", true)) {
+            playerStatus = playerStatus.copy(error = "Adresse vidéo invalide.")
+            return
         }
 
-        val builder = MediaItem.Builder().setUri(Uri.parse(cleanUrl))
-        if (mime != null) builder.setMimeType(mime)
-
-        player.setMediaItem(builder.build())
-        if (settings.saveHistory) {
-            com.aptv.app.data.VideoHistory.add(context, cleanUrl)
+        runCatching {
+            val path = cleanUrl.substringBefore("?").lowercase()
+            val mime = when {
+                path.endsWith(".m3u8") -> MimeTypes.APPLICATION_M3U8
+                path.endsWith(".mpd") -> MimeTypes.APPLICATION_MPD
+                else -> null
+            }
+            val builder = MediaItem.Builder().setUri(Uri.parse(cleanUrl))
+            if (mime != null) builder.setMimeType(mime)
+            if (!player.isCommandAvailable(Player.COMMAND_SET_MEDIA_ITEM)) {
+                error("Le lecteur n'est pas prêt à recevoir une vidéo.")
+            }
+            player.setMediaItem(builder.build())
+            if (settings.saveHistory) {
+                runCatching { com.aptv.app.data.VideoHistory.add(context, cleanUrl) }
+            }
+            player.prepare()
+            player.playWhenReady = autoplay
+            if (autoplay) player.play()
+            refreshStatus(player)
+        }.onFailure { error ->
+            playerStatus = playerStatus.copy(error = error.message ?: "Lecture impossible. Réessayez.")
         }
-        player.prepare()
-        player.playWhenReady = autoplay
-        if (autoplay) player.play()
-
-        refreshStatus(player)
+        address = cleanUrl
     }
 
     LaunchedEffect(initialVideo?.url, controller) {

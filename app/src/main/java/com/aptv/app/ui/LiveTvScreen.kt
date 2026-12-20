@@ -1,6 +1,10 @@
 package com.aptv.app.ui
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import org.json.JSONArray
 import org.json.JSONObject
 import androidx.compose.foundation.background
@@ -44,9 +48,16 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
@@ -59,9 +70,106 @@ private data class LiveChannel(
     val name: String,
     val url: String,
     val group: String = "Chaînes",
-    val tvgId: String = ""
+    val tvgId: String = "",
+    val browserOnly: Boolean = false
 )
 private data class SavedTvPlaylist(val name: String, val url: String)
+
+private data class TvCountry(val code: String, val name: String, val channelCount: Int = 0)
+
+private fun frenchCountryName(country: TvCountry): String {
+    val code = country.code.trim().uppercase(Locale.ROOT)
+    if (code.matches(Regex("^[A-Z]{2}$"))) {
+        val localized = Locale("", code).getDisplayCountry(Locale.FRENCH).trim()
+        if (localized.isNotBlank() && !localized.equals(code, ignoreCase = true)) return localized
+    }
+    return country.name.trim().replace("_", " ").split(Regex("\\s+")).joinToString(" ") { word ->
+        word.lowercase(Locale.FRENCH).replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.FRENCH) else it.toString() }
+    }
+}
+
+private suspend fun fetchCatalogText(address: String, maxBytes: Int = 24 * 1024 * 1024): String = withContext(Dispatchers.IO) {
+    val connection = URL(address).openConnection() as HttpURLConnection
+    try {
+        connection.connectTimeout = 15_000
+        connection.readTimeout = 35_000
+        connection.instanceFollowRedirects = true
+        connection.setRequestProperty("User-Agent", "APTV/3.1 Android")
+        val code = connection.responseCode
+        if (code !in 200..299) error("Catalogue indisponible (HTTP $code).")
+        if (connection.contentLengthLong > maxBytes) error("Le catalogue dépasse la taille autorisée.")
+        val bytes = connection.inputStream.use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(16 * 1024)
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                if (total > maxBytes) error("Le catalogue dépasse la taille autorisée.")
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
+        bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
+    } finally { connection.disconnect() }
+}
+
+private suspend fun downloadCountryCatalog(source: String): List<TvCountry> {
+    val result = when (source) {
+        "Famelack" -> {
+            val root = JSONObject(fetchCatalogText("https://raw.githubusercontent.com/famelack/famelack-data/main/tv/countries_metadata.json"))
+            buildList {
+                val keys = root.keys()
+                while (keys.hasNext()) {
+                    val code = keys.next()
+                    val item = root.optJSONObject(code) ?: continue
+                    val count = item.optInt("channelCount", 0)
+                    if (item.optBoolean("hasChannels", false) && count > 0) {
+                        add(TvCountry(code.lowercase(Locale.ROOT), item.optString("country", code), count))
+                    }
+                }
+            }
+        }
+        "IPTV-ORG" -> {
+            val countries = JSONArray(fetchCatalogText("https://iptv-org.github.io/api/countries.json"))
+            val channels = JSONArray(fetchCatalogText("https://iptv-org.github.io/api/channels.json"))
+            val counts = HashMap<String, Int>()
+            for (i in 0 until channels.length()) {
+                val channel = channels.optJSONObject(i) ?: continue
+                val code = channel.optString("country").trim().uppercase(Locale.ROOT)
+                if (code.matches(Regex("^[A-Z]{2}$"))) counts[code] = (counts[code] ?: 0) + 1
+            }
+            buildList {
+                for (i in 0 until countries.length()) {
+                    val item = countries.optJSONObject(i) ?: continue
+                    val code = item.optString("code").uppercase(Locale.ROOT)
+                    val count = counts[code] ?: 0
+                    if (count > 0) add(TvCountry(code.lowercase(Locale.ROOT), item.optString("name", code), count))
+                }
+            }
+        }
+        "Free-TV" -> {
+            val files = JSONArray(fetchCatalogText("https://api.github.com/repos/Free-TV/IPTV/contents/playlists"))
+            buildList {
+                for (i in 0 until files.length()) {
+                    val item = files.optJSONObject(i) ?: continue
+                    val file = item.optString("name")
+                    if (!file.startsWith("playlist_") || !file.endsWith(".m3u8")) continue
+                    val slug = file.removePrefix("playlist_").removeSuffix(".m3u8")
+                    if (slug.startsWith("zz_") || slug.endsWith("_vod") || slug.isBlank()) continue
+                    val name = slug.split("_").joinToString(" ") { part ->
+                        part.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString() }
+                    }
+                    add(TvCountry(slug, name))
+                }
+            }
+        }
+        else -> emptyList()
+    }
+    return result.distinctBy { it.code.lowercase(Locale.ROOT) }
+        .sortedBy { it.name.lowercase(Locale.ROOT) }
+}
 
 private object LiveTvStore {
     private const val PREFS = "aptv_live_tv"
@@ -86,7 +194,7 @@ private object LiveTvStore {
                 val item = array.optJSONObject(index) ?: return@mapNotNull null
                 val url = item.optString("url")
                 if (!url.startsWith("http://") && !url.startsWith("https://")) return@mapNotNull null
-                LiveChannel(item.optString("name", "Chaîne"), url, item.optString("group", "Chaînes"), item.optString("tvgId"))
+                LiveChannel(item.optString("name", "Chaîne"), url, item.optString("group", "Chaînes"), item.optString("tvgId"), item.optBoolean("browserOnly", false))
             }
         }.getOrDefault(emptyList())
     }
@@ -94,7 +202,7 @@ private object LiveTvStore {
     fun writeChannels(context: Context, key: String, channels: List<LiveChannel>) {
         val array = JSONArray()
         channels.forEach { channel ->
-            array.put(JSONObject().put("name", channel.name).put("url", channel.url).put("group", channel.group).put("tvgId", channel.tvgId))
+            array.put(JSONObject().put("name", channel.name).put("url", channel.url).put("group", channel.group).put("tvgId", channel.tvgId).put("browserOnly", channel.browserOnly))
         }
         save(context, mapOf(key to array.toString()))
     }
@@ -122,12 +230,68 @@ private object LiveTvStore {
     }
 }
 
+private fun canonicalStreamUrl(raw: String): String {
+    val value = raw.trim()
+    return runCatching {
+        val uri = Uri.parse(value)
+        val scheme = uri.scheme.orEmpty().lowercase(Locale.ROOT)
+        val host = uri.host.orEmpty().lowercase(Locale.ROOT)
+        val port = when {
+            scheme == "http" && uri.port == 80 -> -1
+            scheme == "https" && uri.port == 443 -> -1
+            else -> uri.port
+        }
+        Uri.Builder().scheme(scheme).encodedAuthority(host + if (port >= 0) ":$port" else "")
+            .encodedPath(uri.encodedPath ?: "").encodedQuery(uri.encodedQuery).build().toString()
+    }.getOrDefault(value.substringBefore("#"))
+}
+
+private fun channelNameKey(name: String): String =
+    java.text.Normalizer.normalize(name.trim(), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "")
+        .lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]+"), " ").trim()
+
+/** Identical stream URLs collapse into one entry; same-name channels with different URLs remain selectable. */
+private fun smartDeduplicateChannels(input: List<LiveChannel>): List<LiveChannel> {
+    val byUrl = LinkedHashMap<String, LiveChannel>()
+    input.forEach { channel ->
+        val key = canonicalStreamUrl(channel.url)
+        val previous = byUrl[key]
+        byUrl[key] = if (previous == null) channel.copy(url = channel.url.trim()) else previous.copy(
+            name = previous.name.ifBlank { channel.name },
+            group = previous.group.ifBlank { channel.group },
+            tvgId = previous.tvgId.ifBlank { channel.tvgId },
+            browserOnly = previous.browserOnly || channel.browserOnly
+        )
+    }
+    val unique = byUrl.values.toList()
+    val counts = unique.groupingBy { channelNameKey(it.name) }.eachCount()
+    val usedLabels = HashSet<String>()
+    return unique.map { channel ->
+        val key = channelNameKey(channel.name)
+        if (key.isBlank() || (counts[key] ?: 0) < 2) {
+            usedLabels.add(key)
+            channel
+        } else {
+            val qualifier = channel.group.trim().takeIf { it.isNotBlank() && !it.equals("Chaînes", true) }
+                ?: Uri.parse(channel.url).host.orEmpty().ifBlank { "Autre flux" }
+            val base = "${channel.name} · ${qualifier}"
+            var label = base
+            var variant = 2
+            while (!usedLabels.add(channelNameKey(label))) {
+                label = "${base} · Flux ${variant++}"
+            }
+            channel.copy(name = label)
+        }
+    }
+}
+
 private fun parseM3u(content: String): List<LiveChannel> {
     val channels = mutableListOf<LiveChannel>()
     var pendingName = ""
     var pendingGroup = "Chaînes"
     var pendingTvgId = ""
-    content.lineSequence().take(100_000).forEach { raw ->
+    content.lineSequence().forEach { raw ->
         val line = raw.trim()
         if (line.startsWith("#EXTINF", ignoreCase = true)) {
             val metadata = line.substringAfter("#EXTINF:", "")
@@ -139,22 +303,123 @@ private fun parseM3u(content: String): List<LiveChannel> {
             pendingTvgId = Regex("tvg-id=\"([^\"]*)\"").find(metadata)?.groupValues?.getOrNull(1).orEmpty()
         } else if (line.isNotBlank() && !line.startsWith("#") &&
             (line.startsWith("http://", true) || line.startsWith("https://", true))) {
-            if (channels.size < 10_000) {
-                channels += LiveChannel(
-                    name = pendingName.ifBlank { "Chaîne ${channels.size + 1}" },
-                    url = line,
-                    group = pendingGroup,
-                    tvgId = pendingTvgId
-                )
-            }
+            channels += LiveChannel(
+                name = pendingName.ifBlank { "Chaîne ${channels.size + 1}" },
+                url = line,
+                group = pendingGroup,
+                tvgId = pendingTvgId
+            )
             pendingName = ""
             pendingGroup = "Chaînes"
             pendingTvgId = ""
         }
     }
-    return channels.distinctBy { it.url }
+    return smartDeduplicateChannels(channels)
 }
 
+private fun isBrowserOnlyStream(address: String): Boolean {
+    val uri = runCatching { Uri.parse(address) }.getOrNull() ?: return true
+    val host = uri.host.orEmpty().lowercase(Locale.ROOT)
+    val path = uri.path.orEmpty().lowercase(Locale.ROOT)
+    return host == "youtu.be" || host == "youtube.com" || host.endsWith(".youtube.com") ||
+        host == "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com") ||
+        host == "twitch.tv" || host.endsWith(".twitch.tv") ||
+        host == "dailymotion.com" || host.endsWith(".dailymotion.com") ||
+        host == "facebook.com" || host.endsWith(".facebook.com") ||
+        path.endsWith(".html") || path.endsWith(".htm")
+}
+
+private fun parseFamelackJson(content: String, countryCode: String): List<LiveChannel> {
+    val array = JSONArray(content)
+    val channels = ArrayList<LiveChannel>()
+    for (index in 0 until array.length()) {
+        val item = array.optJSONObject(index) ?: continue
+        val name = item.optString("name").trim().ifBlank { "Chaîne ${index + 1}" }
+        val sources = item.optJSONObject("sources")?.optJSONArray("streams") ?: continue
+        val streams = (0 until sources.length()).mapNotNull { streamIndex ->
+            sources.optString(streamIndex).trim()
+                .takeIf { it.startsWith("https://", true) || it.startsWith("http://", true) }
+                ?.let { streamUrl -> streamIndex to streamUrl }
+        }
+        // Keep every distinct stream variant published for this channel, not only the first one.
+        streams.forEachIndexed { variantIndex, (_, streamUrl) ->
+            channels += LiveChannel(
+                name = name,
+                url = streamUrl,
+                group = "Famelack · ${countryCode.uppercase(Locale.ROOT)} · Flux ${variantIndex + 1}",
+                tvgId = item.optString("nanoid"),
+                browserOnly = isBrowserOnlyStream(streamUrl)
+            )
+        }
+    }
+    return smartDeduplicateChannels(channels)
+}
+
+private suspend fun downloadFamelackCountry(countryCode: String): List<LiveChannel> = withContext(Dispatchers.IO) {
+    require(countryCode.matches(Regex("^[a-z]{2}$"))) { "Code pays invalide : utilisez deux lettres (ex. bj, ci, fr)." }
+    val address = "https://raw.githubusercontent.com/famelack/famelack-data/main/tv/countries/$countryCode.json"
+    val connection = URL(address).openConnection() as HttpURLConnection
+    try {
+        connection.connectTimeout = 12_000
+        connection.readTimeout = 25_000
+        connection.instanceFollowRedirects = true
+        connection.setRequestProperty("User-Agent", "APTV/3.0 Android")
+        val code = connection.responseCode
+        if (code == 404) error("Famelack ne propose pas de fichier pour ce pays.")
+        if (code !in 200..299) error("Famelack a répondu HTTP $code.")
+        val maxBytes = 12 * 1024 * 1024
+        if (connection.contentLengthLong > maxBytes) error("Le catalogue Famelack dépasse 12 Mo.")
+        val bytes = connection.inputStream.use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                if (total > maxBytes) error("Le catalogue Famelack dépasse 12 Mo.")
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
+        val body = bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF")
+        val parsed = parseFamelackJson(body, countryCode)
+        if (parsed.isEmpty()) error("Aucun flux HTTP(S) exploitable dans ce catalogue Famelack.")
+        parsed
+    } finally { connection.disconnect() }
+}
+
+private suspend fun countReachableDirectStreams(channels: List<LiveChannel>): Int = coroutineScope {
+    val candidates = channels.filterNot { it.browserOnly }.distinctBy { canonicalStreamUrl(it.url) }
+    val semaphore = Semaphore(8)
+    candidates.chunked(64).sumOf { batch ->
+        batch.map { channel ->
+            async(Dispatchers.IO) {
+                semaphore.withPermit {
+                    try {
+                        val connection = URL(channel.url).openConnection() as HttpURLConnection
+                        try {
+                            connection.connectTimeout = 3_500
+                            connection.readTimeout = 3_500
+                            connection.instanceFollowRedirects = true
+                            connection.requestMethod = "GET"
+                            connection.setRequestProperty("Range", "bytes=0-0")
+                            connection.setRequestProperty("User-Agent", "APTV/3.1 Android")
+                            val status = connection.responseCode
+                            val type = connection.contentType.orEmpty().lowercase(Locale.ROOT)
+                            if (status !in 200..299 || type.contains("text/html")) false
+                            else connection.inputStream.use { it.read() >= 0 }
+                        } finally { connection.disconnect() }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        false
+                    }
+                }
+            }
+        }.awaitAll().count { it }
+    }
+}
 private suspend fun downloadPlaylist(address: String): List<LiveChannel> =
     withContext(Dispatchers.IO) {
         val connection = URL(address).openConnection() as HttpURLConnection
@@ -202,7 +467,9 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     val savedPlaylist = remember { LiveTvStore.get(context, "playlist") }
     var receiver by remember { mutableStateOf(savedReceiver) }
     var playlistUrl by remember { mutableStateOf(savedPlaylist) }
-    var channels by remember { mutableStateOf(emptyList<LiveChannel>()) }
+    var channels by remember { mutableStateOf(LiveTvStore.readChannels(context, "library_current_channels")) }
+    var reachableDirectStreams by remember { mutableStateOf<Int?>(null) }
+    var checkingStreams by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Choisissez une liste de chaînes publiques ou ajoutez votre propre playlist M3U.") }
@@ -210,8 +477,15 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     var libraryTab by remember { mutableStateOf("Toutes") }
     var favorites by remember { mutableStateOf(LiveTvStore.readChannels(context, "library_favorites")) }
     var recent by remember { mutableStateOf(LiveTvStore.readChannels(context, "library_recent")) }
+    var lastWatched by remember { mutableStateOf(LiveTvStore.readChannels(context, "library_last_watched").firstOrNull()) }
     var savedPlaylists by remember { mutableStateOf(LiveTvStore.readPlaylists(context)) }
     var playlistName by remember { mutableStateOf("") }
+    var sourceMode by remember { mutableStateOf(LiveTvStore.get(context, "source_mode", "IPTV-ORG").takeIf { it in listOf("IPTV-ORG", "Famelack", "Free-TV", "Personnel") } ?: "IPTV-ORG") }
+    var famelackCountry by remember { mutableStateOf(LiveTvStore.get(context, "famelack_country", "bj")) }
+    var countryCatalog by remember { mutableStateOf(emptyList<TvCountry>()) }
+    var countrySearch by remember { mutableStateOf("") }
+    var countryCatalogLoading by remember { mutableStateOf(false) }
+    var loadToken by remember { mutableStateOf(0) }
 
     val groups = remember(channels) { listOf("Toutes") + channels.map { it.group }.distinct().sorted() }
     val libraryChannels = when (libraryTab) {
@@ -232,7 +506,9 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     }
     fun recordRecent(channel: LiveChannel) {
         recent = (listOf(channel) + recent.filterNot { it.url == channel.url }).take(50)
+        lastWatched = channel
         LiveTvStore.writeChannels(context, "library_recent", recent)
+        LiveTvStore.writeChannels(context, "library_last_watched", listOf(channel))
     }
 
     fun load(url: String) {
@@ -241,41 +517,202 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
             message = "Saisissez une adresse HTTP ou HTTPS valide."
             return
         }
+        loadToken += 1
+        val requestToken = loadToken
         loading = true
         message = "Connexion à la source TV…"
         scope.launch {
             runCatching { downloadPlaylist(clean) }
                 .onSuccess { result ->
-                    channels = result
-                    playlistUrl = clean
-                    LiveTvStore.save(context, mapOf("playlist" to clean))
-                    message = "${result.size} chaîne(s) chargée(s)."
+                    if (requestToken == loadToken) {
+                        channels = result
+                        LiveTvStore.writeChannels(context, "library_current_channels", result)
+                        reachableDirectStreams = null
+                        checkingStreams = true
+                        scope.launch {
+                            val checked = runCatching { countReachableDirectStreams(result) }.getOrDefault(0)
+                            if (requestToken == loadToken) {
+                                reachableDirectStreams = checked
+                                checkingStreams = false
+                            }
+                        }
+                        selectedGroup = "Toutes"
+                        libraryTab = "Toutes"
+                        playlistUrl = clean
+                        LiveTvStore.save(context, mapOf("playlist" to clean))
+                        message = "${result.size} chaîne(s) chargée(s)."
+                    }
                 }
                 .onFailure { error ->
-                    message = error.message ?: "Impossible de charger la playlist."
+                    if (requestToken == loadToken) message = error.message ?: "Impossible de charger la playlist."
                 }
-            loading = false
+            if (requestToken == loadToken) loading = false
         }
     }
 
-    fun play(channel: LiveChannel) {
-        val player = controller
-        if (player == null) {
-            message = "Le moteur de lecture n'est pas encore prêt."
+    fun loadCountryCatalog(source: String) {
+        countryCatalog = emptyList()
+        countrySearch = ""
+        countryCatalogLoading = true
+        scope.launch {
+            runCatching { downloadCountryCatalog(source) }
+                .onSuccess { result ->
+                    if (sourceMode == source) {
+                        countryCatalog = result
+                        if (result.isEmpty()) message = "Aucun pays avec des chaînes n’a été trouvé pour $source."
+                    }
+                }
+                .onFailure { error ->
+                    if (sourceMode == source) message = "Impossible de récupérer les pays de $source : ${error.message ?: "erreur réseau"}"
+                }
+            countryCatalogLoading = false
+        }
+    }
+
+    fun loadFamelack(country: String) {
+        val code = country.trim().lowercase(Locale.ROOT)
+        if (!code.matches(Regex("^[a-z]{2}$"))) {
+            message = "Code pays invalide. Saisissez deux lettres, par exemple bj, ci ou fr."
             return
         }
-        val itemBuilder = MediaItem.Builder()
-            .setUri(channel.url)
-            .setMediaId(channel.url)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(channel.name).build())
-        if (channel.url.substringBefore("?").endsWith(".m3u8", true)) {
-            itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
+        loadToken += 1
+        val requestToken = loadToken
+        loading = true
+        sourceMode = "Famelack"
+        LiveTvStore.save(context, mapOf("source_mode" to "Famelack"))
+        message = "Chargement du catalogue Famelack pour ${code.uppercase(Locale.ROOT)}…"
+        scope.launch {
+            runCatching { downloadFamelackCountry(code) }
+                .onSuccess { result ->
+                    if (requestToken == loadToken) {
+                        channels = result
+                        LiveTvStore.writeChannels(context, "library_current_channels", result)
+                        reachableDirectStreams = null
+                        checkingStreams = true
+                        scope.launch {
+                            val checked = runCatching { countReachableDirectStreams(result) }.getOrDefault(0)
+                            if (requestToken == loadToken) {
+                                reachableDirectStreams = checked
+                                checkingStreams = false
+                            }
+                        }
+                        selectedGroup = "Toutes"
+                        libraryTab = "Toutes"
+                        famelackCountry = code
+                        LiveTvStore.save(context, mapOf("famelack_country" to code))
+                        message = "Famelack : ${result.size} chaîne(s) trouvée(s). Les liens YouTube et Web s’ouvrent dans le navigateur."
+                    }
+                }
+                .onFailure { error ->
+                    if (requestToken == loadToken) message = error.message ?: "Impossible de charger Famelack."
+                }
+            if (requestToken == loadToken) loading = false
         }
-        recordRecent(channel)
-        player.setMediaItem(itemBuilder.build())
-        player.prepare()
-        player.play()
-        message = "Lecture demandée : ${channel.name}"
+    }
+
+    fun loadSelectedCountry(country: TvCountry) {
+        when (sourceMode) {
+            "Famelack" -> loadFamelack(country.code)
+            "IPTV-ORG" -> {
+                val url = "https://iptv-org.github.io/iptv/countries/${country.code}.m3u"
+                playlistUrl = url
+                load(url)
+            }
+            "Free-TV" -> {
+                val url = "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlists/playlist_${country.code}.m3u8"
+                playlistUrl = url
+                load(url)
+            }
+        }
+    }
+
+    val playlistPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            loadToken += 1
+            val requestToken = loadToken
+            loading = true
+            message = "Importation de la playlist locale…"
+            scope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                            val output = java.io.ByteArrayOutputStream()
+                            val buffer = ByteArray(8192)
+                            var total = 0
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                if (total > 12 * 1024 * 1024) error("Le fichier dépasse la limite de 12 Mo.")
+                                output.write(buffer, 0, count)
+                            }
+                            output.toByteArray()
+                        } ?: error("Impossible de lire ce fichier.")
+                        val parsed = parseM3u(bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF"))
+                        if (parsed.isEmpty()) error("Aucune chaîne M3U valide trouvée dans ce fichier.")
+                        parsed
+                    }
+                }.onSuccess { result ->
+                    if (requestToken == loadToken) {
+                        channels = result
+                        LiveTvStore.writeChannels(context, "library_current_channels", result)
+                        reachableDirectStreams = null
+                        checkingStreams = true
+                        scope.launch {
+                            val checked = runCatching { countReachableDirectStreams(result) }.getOrDefault(0)
+                            if (requestToken == loadToken) {
+                                reachableDirectStreams = checked
+                                checkingStreams = false
+                            }
+                        }
+                        selectedGroup = "Toutes"
+                        libraryTab = "Toutes"
+                        sourceMode = "Personnel"
+                        LiveTvStore.save(context, mapOf("source_mode" to "Personnel"))
+                        message = "${result.size} chaîne(s) importée(s) depuis le fichier."
+                    }
+                }.onFailure { error ->
+                    if (requestToken == loadToken) message = error.message ?: "Échec de l’importation."
+                }
+                if (requestToken == loadToken) loading = false
+            }
+        }
+    }
+    fun play(channel: LiveChannel) {
+        if (channel.browserOnly) {
+            runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(channel.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.onSuccess {
+                recordRecent(channel)
+                message = "Ouverture dans le navigateur : ${channel.name}"
+            }.onFailure {
+                message = "Impossible d’ouvrir ce lien Web : ${it.message ?: "erreur inconnue"}"
+            }
+            return
+        }
+        val player = controller
+        if (player == null) {
+            message = "Le moteur de lecture n'est pas encore prêt. Réessayez dans quelques secondes."
+            return
+        }
+        runCatching {
+            val itemBuilder = MediaItem.Builder()
+                .setUri(channel.url)
+                .setMediaId(channel.url)
+                .setMediaMetadata(MediaMetadata.Builder().setTitle(channel.name).build())
+            if (channel.url.substringBefore("?").endsWith(".m3u8", true)) {
+                itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
+            }
+            if (!player.isCommandAvailable(Player.COMMAND_SET_MEDIA_ITEM)) error("Le lecteur n’accepte pas encore de nouvelle chaîne.")
+            player.setMediaItem(itemBuilder.build())
+            player.prepare()
+            player.play()
+        }.onSuccess {
+            recordRecent(channel)
+            message = "Lecture demandée : ${channel.name}"
+        }.onFailure {
+            message = "Lecture impossible pour cette chaîne : ${it.message ?: "flux non compatible"}"
+        }
     }
 
     Column(
@@ -289,27 +726,59 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF121D32))) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text(tr(language, "public_channels"), color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Listes publiques IPTV-ORG : sélectionnez un pays pour charger ses chaînes gratuites publiquement référencées.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    listOf(
-                        "Bénin" to "bj", "Côte d’Ivoire" to "ci", "Sénégal" to "sn",
-                        "Togo" to "tg", "Nigeria" to "ng", "Ghana" to "gh",
-                        "France" to "fr", "Afrique" to "afr", "Monde" to "ww"
-                    ).forEach { (country, code) ->
-                        TextButton(onClick = {
-                            val url = "https://iptv-org.github.io/iptv/" +
-                                (if (code.length == 2) "countries/$code" else "regions/$code") + ".m3u"
-                            playlistUrl = url
-                            load(url)
-                        }, enabled = !loading) {
-                            Text(country, color = Color(0xFF19D4C5), fontSize = 11.sp)
+                Text("Choisissez une source TV. Les catalogues publics sont chargés à la demande et vos playlists personnelles restent disponibles.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    listOf("IPTV-ORG", "Famelack", "Free-TV", "Personnel").forEach { source ->
+                        TextButton(onClick = { sourceMode = source; LiveTvStore.save(context, mapOf("source_mode" to source)); if (source != "Personnel") loadCountryCatalog(source) else countryCatalog = emptyList() }) {
+                            Text(if (sourceMode == source) "• $source" else source, color = if (sourceMode == source) Color(0xFF19D4C5) else Color.White, fontSize = 11.sp)
                         }
                     }
                 }
-                Text("Ou ajoutez votre propre liste M3U / M3U8 :", color = Color.White, fontSize = 12.sp)
+                Text(when (sourceMode) {
+                    "Famelack" -> "Famelack · catalogue JSON par pays. Les flux vidéo directs sont lus dans APTV ; les liens YouTube/Web sont ouverts dans le navigateur."
+                    "Free-TV" -> "Free-TV · playlist M3U8 publique mondiale."
+                    "Personnel" -> "Importez une playlist M3U/M3U8 par URL ou ouvrez une playlist enregistrée."
+                    else -> "IPTV-ORG · choisissez un pays ou une région pour charger les chaînes référencées."
+                }, color = Color(0xFF9AA8BB), fontSize = 12.sp)
+                if (sourceMode != "Personnel") {
+                    OutlinedTextField(
+                        value = countrySearch,
+                        onValueChange = { countrySearch = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Rechercher un pays") },
+                        placeholder = { Text("Nom du pays ou code…") }
+                    )
+                    Text(
+                        if (countryCatalogLoading) "Récupération des pays disponibles…" else "${countryCatalog.size} pays avec chaînes disponibles dans $sourceMode",
+                        color = Color(0xFF9AA8BB), fontSize = 11.sp
+                    )
+                    if (countryCatalogLoading) {
+                        CircularProgressIndicator()
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().height(220.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            countryCatalog.filter {
+                                it.name.contains(countrySearch, true) || it.code.contains(countrySearch, true)
+                            }.forEach { country ->
+                                TextButton(
+                                    onClick = { loadSelectedCountry(country) },
+                                    enabled = !loading,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        "${frenchCountryName(country)} (${country.code.uppercase(Locale.ROOT)})" +
+                                            if (country.channelCount > 0) " · ${country.channelCount}" else "",
+                                        color = Color(0xFF19D4C5), fontSize = 12.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Text("Playlist M3U / M3U8 personnelle ou URL directe :", color = Color.White, fontSize = 12.sp)
                 OutlinedTextField(
                     value = playlistUrl, onValueChange = { playlistUrl = it },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
@@ -320,6 +789,16 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     if (loading) CircularProgressIndicator()
                     else Text(tr(language, "load_channels"))
                 }
+                Button(
+                    onClick = {
+                        playlistPicker.launch(arrayOf(
+                            "application/x-mpegURL", "audio/x-mpegurl",
+                            "application/vnd.apple.mpegurl", "text/plain", "application/octet-stream"
+                        ))
+                    },
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Importer un fichier M3U / M3U8 depuis le téléphone") }
                 OutlinedTextField(
                     value = playlistName,
                     onValueChange = { playlistName = it },
@@ -392,14 +871,32 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
 
 
 
-        EpgGuideSection(channels.map { TvGuideChannel(it.name, it.url, it.tvgId) })
+        EpgGuideSection(channels.take(500).map { TvGuideChannel(it.name, it.url, it.tvgId) })
 
+        if (lastWatched != null) {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF17263D))) {
+                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("DERNIÈRE CHAÎNE REGARDÉE", color = Color(0xFF19D4C5), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text(lastWatched!!.name, color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text(lastWatched!!.group, color = Color(0xFF9AA8BB), fontSize = 11.sp)
+                    Button(onClick = { play(lastWatched!!) }, modifier = Modifier.fillMaxWidth(), enabled = !loading) {
+                        Text("▶  Ouvrir en aperçu")
+                    }
+                }
+            }
+        }
         Text(message, color = Color(0xFF19D4C5), fontSize = 12.sp)
         if (controller?.currentMediaItem != null) {
             AndroidView(
                 modifier = Modifier.fillMaxWidth().height(190.dp),
-                factory = { PlayerView(it).apply { player = controller; useController = true; keepScreenOn = true } },
-                update = { it.player = controller }
+                factory = { viewContext ->
+                    PlayerView(viewContext).apply {
+                        useController = true
+                        keepScreenOn = true
+                        runCatching { player = controller }
+                    }
+                },
+                update = { view -> runCatching { view.player = controller } }
             )
         }
         if (channels.isNotEmpty() || favorites.isNotEmpty() || recent.isNotEmpty()) {
@@ -445,6 +942,10 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     color = Color(0xFF9AA8BB), fontSize = 12.sp
                 )
             }
+            Text("Total récupéré : ${channels.size} chaîne(s) · ${channels.map { canonicalStreamUrl(it.url) }.distinct().size} flux distinct(s)", color = Color(0xFF9AA8BB), fontSize = 11.sp)
+            Text(when { checkingStreams -> "Vérification réelle des flux directs en cours…" ; reachableDirectStreams != null -> "Flux directs accessibles lors du contrôle : ${reachableDirectStreams} / ${channels.count { !it.browserOnly }}" ; else -> "Flux exploitables : contrôle réseau en attente." }, color = if (checkingStreams) Color(0xFFFFD166) else Color(0xFF19D4C5), fontSize = 11.sp)
+            Text("Liens Web ouverts dans le navigateur : ${channels.count { it.browserOnly }}", color = Color(0xFF9AA8BB), fontSize = 11.sp)
+            Text("${visibleChannels.size} chaîne(s) affichée(s)", color = Color(0xFF9AA8BB), fontSize = 11.sp)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 visibleChannels.forEach { channel ->
                     val isFavorite = favorites.any { it.url == channel.url }
