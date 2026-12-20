@@ -207,6 +207,7 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>) {
     var message by remember { mutableStateOf("Ajoutez une ou plusieurs sources XMLTV. Les guides seront conservés sur cet appareil.") }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var showAll by remember { mutableStateOf(false) }
+    var searchJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
     fun reloadSources() {
         scope.launch {
@@ -216,7 +217,8 @@ internal fun EpgGuideSection(channels: List<TvGuideChannel>) {
         }
     }
     fun reloadPrograms() {
-        scope.launch {
+        searchJob?.cancel()
+        searchJob = scope.launch {
             val ids = channels.flatMap { channel ->
                 listOf(channel.tvgId, channel.name, channel.name.normalizedEpgName())
             }.filter { it.isNotBlank() }.distinct()
