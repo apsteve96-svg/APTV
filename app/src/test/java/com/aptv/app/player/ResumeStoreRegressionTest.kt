@@ -80,4 +80,16 @@ class ResumeStoreRegressionTest {
         assertEquals(url, item.mediaId)
         assertTrue(item.localConfiguration?.uri.toString() == url)
     }
+
+    @Test
+    fun rapidChannelChangesKeepIndependentVodResumePositions() {
+        val first = "https://media.example/channel-a.mp4"
+        val second = "https://media.example/channel-b.mp4"
+
+        ResumeStore.saveNow(context, player(first, 125_000L, 1_200_000L))
+        ResumeStore.saveNow(context, player(second, 415_000L, 1_500_000L))
+
+        assertEquals(125_000L, ResumeStore.get(context, first))
+        assertEquals(415_000L, ResumeStore.get(context, second))
+    }
 }
