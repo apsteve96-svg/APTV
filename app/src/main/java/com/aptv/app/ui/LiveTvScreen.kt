@@ -954,8 +954,8 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                         Text(tr(language, "internet_tv"), color = Color.White, fontSize = if (tvMode) 27.sp else 23.sp, fontWeight = FontWeight.ExtraBold)
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        AptvCastRouteButton()
-                        Text("Caster", color = Color(0xFF9AA8BB), fontSize = 10.sp)
+                        AptvCastRouteButton(contentDescription = tr(language, "cast"))
+                        Text(tr(language, "cast"), color = Color(0xFF9AA8BB), fontSize = 10.sp)
                     }
                 }
                 Text(
