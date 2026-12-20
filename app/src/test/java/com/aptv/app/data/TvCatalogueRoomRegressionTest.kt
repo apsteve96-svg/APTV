@@ -1,6 +1,7 @@
 package com.aptv.app.data
 
 import com.aptv.app.ui.LiveChannel
+import com.aptv.app.ui.LiveTvStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
