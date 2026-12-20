@@ -23,6 +23,9 @@ Ce plan couvre les fonctions historiques et les changements de catalogue, de lec
 | Lecteur | Lecture, pause, reprise, seek, plein écran, changement de vidéo, erreurs réseau et reprise |
 | Mini-lecteur / PiP | Continuer la lecture en changeant d'écran, ouvrir le lecteur, PiP si pris en charge |
 | TV Direct | Sources IPTV-ORG, Famelack et Free-TV ; pays et monde ; import M3U ; chaînes préexistantes ; favoris ; historique ; recherche ; filtres ; pagination |
+| Persistance Room | Migration depuis JSON/SharedPreferences ; écriture simultanée de deux imports ; vérifier qu'une ancienne sauvegarde ne remplace jamais la plus récente ; transaction de remplacement sans bibliothèque partielle |
+| Métadonnées | Réimporter la même URL avec pays/catégories/langues modifiés ; vérifier l'actualisation des champs reçus et la conservation des champs absents |
+| Sauvegarde TV | Exporter JSON vers Documents ; vérifier chaînes, favoris, historique et playlists ; restaurer sur une bibliothèque différente ; rejeter un JSON invalide ou une URL non HTTP(S) |
 | Lecture TV | Flux HLS/DASH, chaîne hors ligne, URL invalide, timeout, géoblocage, changement rapide de chaîne |
 | EPG | Guide visible, données absentes et catalogue volumineux |
 | Récepteur réseau | Adresse mémorisée, import bouquets Enigma2/OpenWebif sur le même réseau |
