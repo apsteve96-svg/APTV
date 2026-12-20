@@ -26,7 +26,9 @@ Ce plan couvre les fonctions historiques et les changements de catalogue, de lec
 | Lecture TV | Flux HLS/DASH, chaîne hors ligne, URL invalide, timeout, géoblocage, changement rapide de chaîne |
 | EPG | Guide visible, données absentes et catalogue volumineux |
 | Récepteur réseau | Adresse mémorisée, import bouquets Enigma2/OpenWebif sur le même réseau |
-| Cast | Découverte d'un récepteur UPnP/Cast, connexion, lecture et déconnexion |
+| Google Cast | Bouton MediaRoute dans TV Direct et lecteur ; découverte Chromecast/Android TV sur le même réseau ; transfert d'un flux en cours ; pause/reprise et déconnexion ; retour au lecteur local si échec |
+| DLNA / UPnP | Recherche SSDP, liste des téléviseurs, sélection explicite, envoi HLS/MP4 si accepté par le renderer, pause/lecture/arrêt, appareil absent, perte Wi-Fi et erreur du renderer |
+| Compatibilité réseau Cast | Téléphone et TV sur le même LAN ; vérifier le comportement avec hotspot mobile, isolation client Wi-Fi et filtrage multicast |
 | Réglages | Tous les profils, accélération matérielle, écran actif, reconnexion, délai live, amélioration vidéo, langue |
 | Langue / RTL | Contrôle de l'interface en français/anglais/portugais/espagnol/arabe et alignement RTL |
 | Robustesse | Rotation, arrière-plan/retour, perte réseau, mémoire limitée, fermeture/réouverture et absence de crash |
