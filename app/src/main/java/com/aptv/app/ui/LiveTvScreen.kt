@@ -56,6 +56,9 @@ import androidx.media3.session.MediaController
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
@@ -592,6 +595,36 @@ private suspend fun downloadPlaylist(address: String): List<LiveChannel> =
         }
     }
 
+
+/** Optional, conservative availability probe; protected endpoints are not called offline. */
+internal suspend fun probeChannelAvailability(address: String): String = withContext(Dispatchers.IO) {
+    val parsed = runCatching { URL(address) }.getOrNull()
+        ?: return@withContext "Inconnu"
+    if (parsed.protocol !in listOf("http", "https")) return@withContext "Inconnu"
+    fun request(method: String): Int {
+        val connection = parsed.openConnection() as HttpURLConnection
+        return try {
+            connection.connectTimeout = 3_500
+            connection.readTimeout = 3_500
+            connection.instanceFollowRedirects = true
+            connection.requestMethod = method
+            connection.setRequestProperty("User-Agent", "APTV/3.0 Android")
+            if (method == "GET") connection.setRequestProperty("Range", "bytes=0-0")
+            connection.responseCode
+        } finally { connection.disconnect() }
+    }
+    runCatching {
+        var code = request("HEAD")
+        if (code == 405 || code == 501) code = request("GET")
+        when {
+            code in 200..399 -> "Accessible"
+            code == 404 || code == 410 -> "Hors ligne"
+            code == 401 || code == 403 -> "Protégé / accès refusé"
+            else -> "À vérifier"
+        }
+    }.getOrDefault("À vérifier")
+}
+
 @Composable
 fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language: AppLanguage = AppLanguage.FRENCH) {
     val context = LocalContext.current
@@ -616,6 +649,8 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     var catalogCountryCode by remember { mutableStateOf("bj") }
     var displayLimit by remember { mutableStateOf(100) }
     var filteredChannels by remember { mutableStateOf(emptyList<LiveChannel>()) }
+    var availability by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var checkingAvailability by remember { mutableStateOf(false) }
     var catalogSource by remember { mutableStateOf("IPTV-ORG") }
 
     val groups = remember(channels) {
@@ -1154,6 +1189,30 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                 color = Color.White, fontWeight = FontWeight.Bold
             )
             OutlinedTextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr(language, "search_channel")) })
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        checkingAvailability = true
+                        scope.launch {
+                            val candidates = filteredChannels.take(20)
+                            val checked = coroutineScope {
+                                candidates.map { channel ->
+                                    async(Dispatchers.IO) { channel.url to probeChannelAvailability(channel.url) }
+                                }.awaitAll().toMap()
+                            }
+                            availability = availability + checked
+                            checkingAvailability = false
+                        }
+                    },
+                    enabled = !checkingAvailability && filteredChannels.isNotEmpty()
+                ) {
+                    Text(if (checkingAvailability) "Vérification…" else "Vérifier disponibilité (20 premières)")
+                }
+                if (availability.isNotEmpty()) {
+                    Text("${availability.values.count { it == "Accessible" }} accessibles · ${availability.values.count { it == "Hors ligne" }} hors ligne",
+                        color = Color(0xFF9AA8BB), fontSize = 10.sp)
+                }
+            }
             if (libraryTab == "Toutes") Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1211,6 +1270,13 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                                     ).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { channel.group },
                                     color = Color(0xFF9AA8BB), fontSize = if (tvMode) 13.sp else 11.sp
                                 )
+                                availability[channel.url]?.let { status ->
+                                    Text("Disponibilité : $status", color = when (status) {
+                                        "Accessible" -> Color(0xFF80CBC4)
+                                        "Hors ligne" -> Color(0xFFFF8A80)
+                                        else -> Color(0xFFFFD166)
+                                    }, fontSize = 10.sp)
+                                }
                             }
                             TextButton(onClick = { toggleFavorite(channel) }) {
                                 Text(if (isFavorite) "★" else "☆", color = Color(0xFFFFD166), fontSize = 20.sp)
