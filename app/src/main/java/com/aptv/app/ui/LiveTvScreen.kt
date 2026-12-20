@@ -959,7 +959,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     }
                 }
                 Text(
-                    "Retrouvez vos chaînes, vos favoris et vos sources au même endroit. La disponibilité dépend du diffuseur et du pays.",
+                    tr(language, "live_intro"),
                     color = Color(0xFFB4C1D3), fontSize = if (tvMode) 13.sp else 12.sp, softWrap = true
                 )
                 Text(
@@ -995,7 +995,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         ) {
             Column(Modifier.fillMaxWidth().padding(if (tvMode) 18.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                 Text(tr(language, "public_channels"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text("Navigation unifiée : choisissez une source, indiquez un pays (code ISO à 2 lettres) ou chargez le catalogue mondial. Vos imports sont ajoutés à la bibliothèque sans effacer les chaînes existantes.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
+                Text(tr(language, "catalogue_intro"), color = Color(0xFF9AA8BB), fontSize = 12.sp)
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1010,7 +1010,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     }
                 }
                 if (catalogSource == "Free-TV") {
-                    Text("Free-TV propose ici son catalogue mondial. Le choix d’un pays n’est pas disponible pour cette source.", color = Color(0xFF9AA8BB), fontSize = 11.sp)
+                    Text(tr(language, "freetv_world_only"), color = Color(0xFF9AA8BB), fontSize = 11.sp)
                 } else {
                     OutlinedTextField(
                         value = catalogCountryCode,
@@ -1019,7 +1019,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                         },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text("Code pays ISO-2 (ex. BJ, CI, SN, TG, NG)") },
+                        label = { Text(tr(language, "country_code_label")) },
                         placeholder = { Text("BJ") }
                     )
                     Button(
@@ -1060,13 +1060,13 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     enabled = !loading,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Charger le catalogue mondial")
+                    Text(tr(language, "load_world"))
                 }
-                Text("Ou ajoutez votre propre liste M3U / M3U8 :", color = Color.White, fontSize = 12.sp)
+                Text(tr(language, "add_playlist"), color = Color.White, fontSize = 12.sp)
                 OutlinedTextField(
                     value = playlistUrl, onValueChange = { playlistUrl = it },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("URL de playlist M3U / M3U8") },
+                    label = { Text(tr(language, "playlist_url")) },
                     placeholder = { Text("https://serveur.exemple/playlist.m3u") }
                 )
                 Button(onClick = { load(playlistUrl) }, enabled = !loading && playlistUrl.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
@@ -1078,7 +1078,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     onValueChange = { playlistName = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Nom à donner à cette playlist") },
+                    label = { Text(tr(language, "playlist_name")) },
                     placeholder = { Text("Ex. Mes chaînes africaines") }
                 )
                 TextButton(
@@ -1093,9 +1093,9 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                         } else message = "Saisissez d’abord une URL de playlist valide."
                     },
                     enabled = playlistUrl.isNotBlank()
-                ) { Text("＋ Enregistrer dans ma bibliothèque") }
+                ) { Text(tr(language, "save_playlist")) }
                 if (savedPlaylists.isNotEmpty()) {
-                    Text("MES PLAYLISTS ENREGISTRÉES", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    Text(tr(language, "saved_playlists"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     savedPlaylists.forEach { saved ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f).clickable { playlistUrl = saved.url; load(saved.url) }) {
@@ -1117,12 +1117,12 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
             shape = RoundedCornerShape(20.dp)
         ) {
             Column(Modifier.fillMaxWidth().padding(if (tvMode) 18.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("Récepteur satellite réseau", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text("Compatible avec les récepteurs Enigma2 / OpenWebif accessibles sur le même réseau Wi-Fi.", color = Color(0xFF9AA8BB), fontSize = 12.sp)
+                Text(tr(language, "network_receiver"), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(tr(language, "receiver_intro"), color = Color(0xFF9AA8BB), fontSize = 12.sp)
                 OutlinedTextField(
                     value = receiver, onValueChange = { receiver = it },
                     modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("Adresse du récepteur") },
+                    label = { Text(tr(language, "receiver_address")) },
                     placeholder = { Text("http://192.168.1.20") }
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1136,7 +1136,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                         },
                         enabled = !loading && receiver.isNotBlank(),
                         modifier = Modifier.weight(1f)
-                    ) { Text("Importer les bouquets") }
+                    ) { Text(tr(language, "import_bouquets")) }
                     TextButton(onClick = {
                         val base = receiver.trim().trimEnd('/')
                         LiveTvStore.save(context, mapOf("receiver" to base))
@@ -1178,7 +1178,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         }
         if (playbackStatus == "error" && currentChannel != null) {
             TextButton(onClick = { currentChannel?.let { play(it) } }) {
-                Text("↻ Réessayer la lecture", color = Color(0xFFFFD166))
+                Text("↻ " + tr(language, "retry_playback"), color = Color(0xFFFFD166))
             }
         }
         AptvDlnaCastControls(
@@ -1207,7 +1207,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
             ) {
                 Column(Modifier.fillMaxWidth().padding(if (tvMode) 18.dp else 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(tr(language, "my_tv_library"), color = Color(0xFF19D4C5), fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text("Favoris et historique sont conservés sur cet appareil, même après fermeture de l’application.", color = Color(0xFF9AA8BB), fontSize = 11.sp)
+                    Text(tr(language, "library_saved_hint"), color = Color(0xFF9AA8BB), fontSize = 11.sp)
                 }
             }
             Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
