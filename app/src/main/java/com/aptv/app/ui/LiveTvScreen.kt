@@ -155,6 +155,63 @@ private fun parseM3u(content: String): List<LiveChannel> {
     return channels.distinctBy { it.url }
 }
 
+private fun parseFamelackJson(content: String, countryCode: String): List<LiveChannel> {
+    val channels = mutableListOf<LiveChannel>()
+    val array = JSONArray(content)
+    for (index in 0 until array.length()) {
+        val item = array.optJSONObject(index) ?: continue
+        val name = item.optString("name").ifBlank { "Chaîne Famelack ${index + 1}" }
+        val streams = item.optJSONObject("sources")?.optJSONArray("streams") ?: continue
+        for (streamIndex in 0 until streams.length()) {
+            val streamUrl = streams.optString(streamIndex).trim()
+            if (!streamUrl.startsWith("https://", true) && !streamUrl.startsWith("http://", true)) continue
+            channels += LiveChannel(
+                name = name,
+                url = streamUrl,
+                group = "Famelack · ${countryCode.uppercase(Locale.ROOT)}",
+                tvgId = item.optString("nanoid")
+            )
+            if (channels.size >= 10_000) return channels.distinctBy { it.url }
+        }
+    }
+    return channels.distinctBy { it.url }
+}
+
+private suspend fun downloadFamelackCountry(countryCode: String): List<LiveChannel> =
+    withContext(Dispatchers.IO) {
+        require(countryCode.matches(Regex("[a-z]{2}"))) { "Code pays invalide." }
+        val address = "https://raw.githubusercontent.com/famelack/famelack-data/main/tv/countries/$countryCode.json"
+        val connection = URL(address).openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = 12_000
+            connection.readTimeout = 20_000
+            connection.instanceFollowRedirects = true
+            connection.setRequestProperty("User-Agent", "APTV/2.9 Android")
+            val code = connection.responseCode
+            if (code !in 200..299) error("Famelack a répondu HTTP $code.")
+            val maxBytes = 12 * 1024 * 1024
+            if (connection.contentLengthLong > maxBytes) error("Le catalogue dépasse la limite de 12 Mo.")
+            val bytes = connection.inputStream.use { input ->
+                val output = java.io.ByteArrayOutputStream()
+                val buffer = ByteArray(8 * 1024)
+                var total = 0
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > maxBytes) error("Le catalogue dépasse la limite de 12 Mo.")
+                    output.write(buffer, 0, count)
+                }
+                output.toByteArray()
+            }
+            val parsed = parseFamelackJson(bytes.toString(Charsets.UTF_8).removePrefix("\uFEFF"), countryCode)
+            if (parsed.isEmpty()) error("Aucun flux TV exploitable trouvé pour ce pays.")
+            parsed
+        } finally {
+            connection.disconnect()
+        }
+    }
+
 private suspend fun downloadPlaylist(address: String): List<LiveChannel> =
     withContext(Dispatchers.IO) {
         val connection = URL(address).openConnection() as HttpURLConnection
@@ -202,7 +259,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     val savedPlaylist = remember { LiveTvStore.get(context, "playlist") }
     var receiver by remember { mutableStateOf(savedReceiver) }
     var playlistUrl by remember { mutableStateOf(savedPlaylist) }
-    var channels by remember { mutableStateOf(emptyList<LiveChannel>()) }
+    var channels by remember { mutableStateOf(LiveTvStore.readChannels(context, "library_channels")) }
     var search by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Choisissez une liste de chaînes publiques ou ajoutez votre propre playlist M3U.") }
@@ -246,13 +303,35 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         scope.launch {
             runCatching { downloadPlaylist(clean) }
                 .onSuccess { result ->
-                    channels = result
+                    mergeChannels(result)
                     playlistUrl = clean
                     LiveTvStore.save(context, mapOf("playlist" to clean))
-                    message = "${result.size} chaîne(s) chargée(s)."
+                    message = "${result.size} chaîne(s) importée(s) · ${channels.size} chaînes conservées au total."
                 }
                 .onFailure { error ->
                     message = error.message ?: "Impossible de charger la playlist."
+                }
+            loading = false
+        }
+    }
+
+    fun mergeChannels(incoming: List<LiveChannel>) {
+        val merged = (channels + incoming).distinctBy { it.url }.take(10_000)
+        channels = merged
+        LiveTvStore.writeChannels(context, "library_channels", merged)
+    }
+
+    fun loadFamelack(countryCode: String) {
+        loading = true
+        message = "Chargement du catalogue Famelack…"
+        scope.launch {
+            runCatching { downloadFamelackCountry(countryCode) }
+                .onSuccess { result ->
+                    mergeChannels(result)
+                    message = "${result.size} flux Famelack ajoutés ou déjà présents · ${channels.size} flux cumulés."
+                }
+                .onFailure { error ->
+                    message = error.message ?: "Impossible de charger le catalogue Famelack."
                 }
             loading = false
         }
@@ -306,6 +385,22 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                             load(url)
                         }, enabled = !loading) {
                             Text(country, color = Color(0xFF19D4C5), fontSize = 11.sp)
+                        }
+                    }
+                }
+                Text("NOUVEAUX FLUX FAMELACK · IMPORT SANS SUPPRIMER LES CHAÎNES EXISTANTES", color = Color(0xFFFFD166), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("Catalogues TV publics par pays. Les flux importés sont ajoutés à votre bibliothèque et les doublons sont évités.", color = Color(0xFF9AA8BB), fontSize = 11.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        "Bénin" to "bj", "Côte d’Ivoire" to "ci", "Sénégal" to "sn",
+                        "Togo" to "tg", "Nigeria" to "ng", "Ghana" to "gh",
+                        "France" to "fr", "États-Unis" to "us", "Royaume-Uni" to "gb"
+                    ).forEach { (country, code) ->
+                        TextButton(onClick = { loadFamelack(code) }, enabled = !loading) {
+                            Text(country, color = Color(0xFFFFD166), fontSize = 11.sp)
                         }
                     }
                 }
