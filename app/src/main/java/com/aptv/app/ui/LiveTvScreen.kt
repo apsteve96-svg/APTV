@@ -353,8 +353,8 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     // La recharger une seule fois évite de présenter une bibliothèque vide
     // après la mise à jour, sans remplacer les chaînes déjà sauvegardées.
     LaunchedEffect(savedPlaylist, channels.isEmpty()) {
-        if (channels.isEmpty() && savedPlaylist.startsWith("http://") || 
-            channels.isEmpty() && savedPlaylist.startsWith("https://")) {
+        if (channels.isEmpty() &&
+            (savedPlaylist.startsWith("http://") || savedPlaylist.startsWith("https://"))) {
             load(savedPlaylist)
         }
     }
