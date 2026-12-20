@@ -5,6 +5,12 @@ plugins {
     id("org.jetbrains.kotlin.kapt")
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
 android {
     namespace = "com.aptv.app"
     compileSdk = 37
