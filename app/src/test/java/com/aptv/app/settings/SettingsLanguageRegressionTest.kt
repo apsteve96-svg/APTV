@@ -3,6 +3,7 @@ package com.aptv.app.settings
 import com.aptv.app.i18n.AppLanguage
 import com.aptv.app.i18n.AppLanguageRepository
 import com.aptv.app.i18n.tr
+import com.aptv.app.i18n.isRightToLeft
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -72,8 +73,18 @@ class SettingsLanguageRegressionTest {
             "settings_active_profile", "settings_autoplay", "settings_keep_screen",
             "settings_reconnect", "settings_clear_history", "settings_device",
             "settings_github_diagnostics", "show_more_channels", "show_more_programmes",
-            "tv_remote_hint", "mobile_hint"
+            "tv_remote_hint", "mobile_hint", "live_intro", "catalogue_intro", "freetv_world_only",
+            "country_code_label", "load_world", "add_playlist", "playlist_url", "playlist_name",
+            "save_playlist", "saved_playlists", "network_receiver", "receiver_intro",
+            "receiver_address", "import_bouquets", "retry_playback", "library_saved_hint",
+            "settings_ai_note", "settings_quality_note", "settings_quality", "settings_auto",
+            "settings_network_adaptation", "settings_enabled", "settings_buffer_note",
+            "settings_profile_note", "settings_github_help", "cast", "epg_download",
+            "epg_results_count", "epg_library_count"
         )
+        assertTrue(AppLanguage.ARABIC.isRightToLeft())
+        assertFalse(AppLanguage.FRENCH.isRightToLeft())
+        assertFalse(AppLanguage.ENGLISH.isRightToLeft())
         AppLanguage.values().forEach { language ->
             keys.forEach { key ->
                 assertNotEquals("Missing ${language.code} translation for $key", key, tr(language, key))
