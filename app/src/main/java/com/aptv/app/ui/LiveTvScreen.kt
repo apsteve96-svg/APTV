@@ -168,7 +168,7 @@ private fun parseFamelackJson(content: String, countryCode: String): List<LiveCh
             channels += LiveChannel(
                 name = name,
                 url = streamUrl,
-                group = "Famelack · ${countryCode.uppercase(Locale.ROOT)}",
+                group = if (countryCode == "ww") "Famelack · ${item.optString("country", "Monde").uppercase(Locale.ROOT)}" else "Famelack · ${countryCode.uppercase(Locale.ROOT)}",
                 tvgId = item.optString("nanoid")
             )
             if (channels.size >= 10_000) return channels.distinctBy { it.url }
@@ -180,7 +180,8 @@ private fun parseFamelackJson(content: String, countryCode: String): List<LiveCh
 private suspend fun downloadFamelackCountry(countryCode: String): List<LiveChannel> =
     withContext(Dispatchers.IO) {
         require(countryCode.matches(Regex("[a-z]{2}"))) { "Code pays invalide." }
-        val address = "https://raw.githubusercontent.com/famelack/famelack-data/main/tv/countries/$countryCode.json"
+        val catalogPath = if (countryCode == "ww") "tv/categories/all.json" else "tv/countries/$countryCode.json"
+        val address = "https://raw.githubusercontent.com/famelack/famelack-data/main/$catalogPath"
         val connection = URL(address).openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 12_000
@@ -269,6 +270,7 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     var recent by remember { mutableStateOf(LiveTvStore.readChannels(context, "library_recent")) }
     var savedPlaylists by remember { mutableStateOf(LiveTvStore.readPlaylists(context)) }
     var playlistName by remember { mutableStateOf("") }
+    var famelackCountryCode by remember { mutableStateOf("bj") }
 
     val groups = remember(channels) { listOf("Toutes") + channels.map { it.group }.distinct().sorted() }
     val libraryChannels = when (libraryTab) {
@@ -395,13 +397,27 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     listOf(
-                        "Bénin" to "bj", "Côte d’Ivoire" to "ci", "Sénégal" to "sn",
+                        "Monde" to "ww", "Bénin" to "bj", "Côte d’Ivoire" to "ci", "Sénégal" to "sn",
                         "Togo" to "tg", "Nigeria" to "ng", "Ghana" to "gh",
                         "France" to "fr", "États-Unis" to "us", "Royaume-Uni" to "gb"
                     ).forEach { (country, code) ->
                         TextButton(onClick = { loadFamelack(code) }, enabled = !loading) {
                             Text(country, color = Color(0xFFFFD166), fontSize = 11.sp)
                         }
+                    }
+                }
+                Text("AUTRE PAYS · CODE ISO", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("Entrez le code pays à deux lettres (ex. DE, ZA, MA, BR, CA) pour charger les flux TV correspondants.", color = Color(0xFF9AA8BB), fontSize = 11.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = famelackCountryCode,
+                        onValueChange = { famelackCountryCode = it.filter { ch -> ch.isLetter() }.take(2).lowercase(Locale.ROOT) },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        label = { Text("Code pays ISO-2") }
+                    )
+                    Button(onClick = { loadFamelack(famelackCountryCode) }, enabled = !loading && famelackCountryCode.length == 2) {
+                        Text("Charger")
                     }
                 }
                 Text("Ou ajoutez votre propre liste M3U / M3U8 :", color = Color.White, fontSize = 12.sp)
