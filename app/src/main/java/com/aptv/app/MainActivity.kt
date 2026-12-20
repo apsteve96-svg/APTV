@@ -534,7 +534,7 @@ private fun PlayerScreen(
         }
 
         runCatching {
-            val path = cleanUrl.substringBefore("?").lowercase(Locale.ROOT)
+            val path = cleanUrl.substringBefore("?").lowercase()
             val mime = when {
                 path.endsWith(".m3u8") -> MimeTypes.APPLICATION_M3U8
                 path.endsWith(".mpd") -> MimeTypes.APPLICATION_MPD
