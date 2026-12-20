@@ -80,4 +80,26 @@ class LiveTvCatalogueRegressionTest {
         LiveTvStore.writePlaylists(context, playlists)
         assertEquals(playlists, LiveTvStore.readPlaylists(context))
     }
+    @Test fun reimportedChannelRefreshesKnownMetadataWithoutErasingMissingFields() {
+        val existing = LiveChannel(
+            name = "Old name", url = "https://cdn.example/live.m3u8",
+            source = "IPTV-ORG", countryCode = "BJ", countryName = "Benin",
+            categoryNames = listOf("General"), languageCodes = listOf("fra")
+        )
+        val incoming = LiveChannel(
+            name = "Updated name", url = existing.url,
+            source = "Famelack", countryCode = "NG", countryName = "Nigeria",
+            regionNames = listOf("West Africa"), categoryNames = listOf("News")
+        )
+
+        val merged = mergeLiveChannels(listOf(existing), listOf(incoming)).single()
+
+        assertEquals("Updated name", merged.name)
+        assertEquals("Famelack", merged.source)
+        assertEquals("NG", merged.countryCode)
+        assertEquals(listOf("West Africa"), merged.regionNames)
+        assertEquals(listOf("News"), merged.categoryNames)
+        assertEquals(listOf("fra"), merged.languageCodes)
+    }
+
 }
