@@ -187,28 +187,15 @@ internal object TvEpgRepository {
         val title: String, val description: String, val start: Long, val stop: Long
     )
 
-    fun dao(context: Context): TvChannelDao = TvDatabase.get(context).channels()
-
     suspend fun getSources(context: Context): List<TvEpgSourceEntity> =
         TvDatabase.get(context).channels().getEpgSources()
 
-    suspend fun insertPrograms(rows: List<ProgramRow>) {
+    suspend fun insertPrograms(context: Context, rows: List<ProgramRow>) {
         if (rows.isEmpty()) return
         val entities = rows.map {
             TvEpgProgrammeEntity(it.sourceUrl, it.importId, it.channelId, it.title, it.description, it.start, it.stop)
         }
-        // Every parser batch is committed atomically; the previous active import remains visible.
-        // Rows are staged under a unique import ID until activateImport succeeds.
-        val contextlessDao = pendingDao ?: error("EPG database not initialized")
-        contextlessDao.insertEpgProgrammes(entities)
-    }
-
-    @Volatile private var pendingDao: TvChannelDao? = null
-
-    fun dao(context: Context, initialize: Boolean = true): TvChannelDao {
-        val dao = TvDatabase.get(context).channels()
-        pendingDao = dao
-        return dao
+        TvDatabase.get(context).channels().insertEpgProgrammes(entities)
     }
 
     suspend fun activateImport(context: Context, url: String, name: String, importId: String, count: Int) {
