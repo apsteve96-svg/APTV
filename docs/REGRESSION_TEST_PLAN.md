@@ -129,3 +129,39 @@ Ce plan couvre les fonctions historiques et les changements de catalogue, de lec
    - Tester DLNA séparément : son comportement et ses capacités ne sont pas identiques à Google Cast.
 
 **Critère de validation :** aucune régression bloquante, aucun crash, état de lecture cohérent, reprise VOD vérifiée et retour local/Cast fonctionnel. Les essais de réseau, codecs, pistes et récepteurs doivent être réalisés sur des appareils physiques avec des flux de test autorisés.
+
+
+## Bibliothèque TV — import progressif, favoris, recherche et disponibilité
+
+### Import M3U progressif et reprise
+- Importer une playlist de plusieurs milliers de lignes : le téléchargement écrit dans un fichier privé persistant, sans charger le corps complet en mémoire.
+- Vérifier l'incrément de progression du téléchargement et l'ajout/persistance des lots de 250 chaînes.
+- Interrompre volontairement la connexion après quelques centaines de kilo-octets, relancer la même URL et vérifier l'envoi HTTP Range/If-Range quand le serveur le prend en charge.
+- Tester un serveur qui ignore Range (HTTP 200) : l'import doit recommencer proprement sans concaténer deux versions.
+- Tester un serveur sans ETag/Last-Modified, une réponse 206 cohérente, une réponse 416 et un changement d'ETag.
+- Fermer l'application après téléchargement complet mais avant la fin de l'import ; à la relance, le fichier complet doit être réutilisé et les lots déjà importés dédupliqués.
+- Vérifier qu'un échec ne supprime pas les chaînes déjà présentes et que la reprise ne remplace jamais la bibliothèque entière.
+- Limites actuelles de l'import M3U : 12 Mo et 10 000 chaînes par source. Les sources JSON Famelack conservent leur chemin d'import distinct.
+
+### Favoris et sauvegarde
+- Ajouter/retirer plusieurs favoris très rapidement ; simuler des écritures asynchrones dans le désordre et vérifier que l'ancienne photographie ne remplace pas la plus récente.
+- Fermer/relancer l'application et vérifier la persistance Room.
+- Exporter puis restaurer une sauvegarde contenant bibliothèque, favoris, historique et playlists ; vérifier que les favoris sont bien conservés.
+- La synchronisation couverte ici est celle de l'état UI vers le stockage local Room ; une synchronisation cloud multi-appareils n'est pas implémentée par ce changement.
+
+### Recherche
+- Vérifier recherche insensible à la casse sur nom, groupe, identifiant TVG, source, pays, région, catégorie et langue.
+- Vérifier que les champs normalisés sont indexés une seule fois par version de bibliothèque, et que les frappes successives ne reconstruisent pas les chaînes normalisées.
+- Tester 10 000 chaînes, filtre de catégorie, favoris et historique.
+
+### Disponibilité facultative
+- Le contrôle est manuel et limité aux 20 premiers résultats filtrés ; il ne lance aucun scan automatique du catalogue.
+- Vérifier HEAD puis GET Range pour les serveurs qui refusent HEAD.
+- Distinguer accessible, hors ligne (404/410), protégé (401/403) et état à vérifier ; un 403 ne doit jamais être annoncé comme chaîne hors ligne.
+- Comparer le résultat avec la lecture réelle : une réponse HTTP positive ne garantit pas que le manifeste, les segments ou le codec fonctionneront.
+- Vérifier que le contrôle reste borné à quatre requêtes simultanées et que l'annulation/quitter l'écran ne bloque pas l'interface.
+
+### Sources et non-régression
+- Importer IPTV-ORG, Famelack, Free-TV et une playlist personnelle dans n'importe quel ordre.
+- Vérifier qu'une nouvelle source ajoute les nouvelles URL, actualise les doublons par URL et ne supprime aucune autre chaîne déjà stockée.
+- Vérifier que les chaînes personnelles restent lisibles même si Famelack est inaccessible.
