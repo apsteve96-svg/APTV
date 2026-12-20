@@ -4,12 +4,15 @@ import android.content.Context
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.withTransaction
@@ -60,6 +63,30 @@ internal class TvListConverters {
 @Entity(tableName = "tv_playlists", primaryKeys = ["url"])
 internal data class TvPlaylistEntity(val url: String, val name: String)
 
+@Entity(tableName = "epg_sources")
+internal data class TvEpgSourceEntity(
+    @androidx.room.PrimaryKey val sourceUrl: String,
+    val name: String,
+    val activeImportId: String,
+    val updatedAt: Long,
+    val programCount: Int
+)
+
+@Entity(
+    tableName = "epg_programmes",
+    primaryKeys = ["sourceUrl", "importId", "channelId", "start"],
+    indices = [Index(value = ["channelId", "start", "stop"]), Index(value = ["sourceUrl", "importId"])]
+)
+internal data class TvEpgProgrammeEntity(
+    val sourceUrl: String,
+    val importId: String,
+    val channelId: String,
+    val title: String,
+    val description: String,
+    val start: Long,
+    val stop: Long
+)
+
 @Dao
 internal interface TvChannelDao {
     @Query("SELECT * FROM tv_channels WHERE libraryKey = :key ORDER BY name COLLATE NOCASE, url")
@@ -94,20 +121,131 @@ internal interface TvChannelDao {
         deletePlaylists()
         if (playlists.isNotEmpty()) insertPlaylists(playlists)
     }
+
+    @Query("SELECT * FROM epg_sources ORDER BY name COLLATE NOCASE")
+    suspend fun getEpgSources(): List<TvEpgSourceEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putEpgSource(source: TvEpgSourceEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertEpgProgrammes(rows: List<TvEpgProgrammeEntity>)
+
+    @Query("DELETE FROM epg_programmes WHERE sourceUrl = :url AND importId = :importId")
+    suspend fun deleteEpgImport(url: String, importId: String)
+
+    @Query("DELETE FROM epg_programmes WHERE sourceUrl = :url AND importId != :keepImportId")
+    suspend fun deleteOldEpgImports(url: String, keepImportId: String)
+
+    @Query("DELETE FROM epg_programmes WHERE sourceUrl = :url")
+    suspend fun deleteEpgSourceProgrammes(url: String)
+
+    @Query("DELETE FROM epg_sources WHERE sourceUrl = :url")
+    suspend fun deleteEpgSource(url: String)
+
+    @Query("""
+        SELECT p.* FROM epg_programmes p
+        INNER JOIN epg_sources s
+          ON s.sourceUrl = p.sourceUrl AND s.activeImportId = p.importId
+        WHERE p.channelId IN (:channelIds)
+          AND p.stop > :fromTime AND p.start < :toTime
+          AND (:query = '' OR p.title LIKE '%' || :query || '%' OR p.description LIKE '%' || :query || '%')
+        ORDER BY p.start ASC
+        LIMIT :limit
+    """)
+    suspend fun searchEpgProgrammes(
+        channelIds: List<String>, fromTime: Long, toTime: Long, query: String, limit: Int
+    ): List<TvEpgProgrammeEntity>
 }
 
-@Database(entities = [TvChannelEntity::class, TvPlaylistEntity::class], version = 1, exportSchema = true)
+@Database(entities = [TvChannelEntity::class, TvPlaylistEntity::class, TvEpgSourceEntity::class, TvEpgProgrammeEntity::class], version = 2, exportSchema = true)
 @TypeConverters(TvListConverters::class)
 internal abstract class TvDatabase : RoomDatabase() {
     abstract fun channels(): TvChannelDao
 
     companion object {
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS epg_sources (sourceUrl TEXT NOT NULL, name TEXT NOT NULL, activeImportId TEXT NOT NULL, updatedAt INTEGER NOT NULL, programCount INTEGER NOT NULL, PRIMARY KEY(sourceUrl))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS epg_programmes (sourceUrl TEXT NOT NULL, importId TEXT NOT NULL, channelId TEXT NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, start INTEGER NOT NULL, stop INTEGER NOT NULL, PRIMARY KEY(sourceUrl, importId, channelId, start))")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_epg_programmes_channelId_start_stop ON epg_programmes(channelId, start, stop)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_epg_programmes_sourceUrl_importId ON epg_programmes(sourceUrl, importId)")
+            }
+        }
         @Volatile private var instance: TvDatabase? = null
         fun get(context: Context): TvDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(
                 context.applicationContext, TvDatabase::class.java, "aptv_tv_catalogue.db"
-            ).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2).build().also { instance = it }
         }
+    }
+}
+
+internal object TvEpgRepository {
+    data class ProgramRow(
+        val sourceUrl: String, val importId: String, val channelId: String,
+        val title: String, val description: String, val start: Long, val stop: Long
+    )
+
+    fun dao(context: Context): TvChannelDao = TvDatabase.get(context).channels()
+
+    suspend fun getSources(context: Context): List<TvEpgSourceEntity> =
+        TvDatabase.get(context).channels().getEpgSources()
+
+    suspend fun insertPrograms(rows: List<ProgramRow>) {
+        if (rows.isEmpty()) return
+        val entities = rows.map {
+            TvEpgProgrammeEntity(it.sourceUrl, it.importId, it.channelId, it.title, it.description, it.start, it.stop)
+        }
+        // Every parser batch is committed atomically; the previous active import remains visible.
+        // Rows are staged under a unique import ID until activateImport succeeds.
+        val contextlessDao = pendingDao ?: error("EPG database not initialized")
+        contextlessDao.insertEpgProgrammes(entities)
+    }
+
+    @Volatile private var pendingDao: TvChannelDao? = null
+
+    fun dao(context: Context, initialize: Boolean = true): TvChannelDao {
+        val dao = TvDatabase.get(context).channels()
+        pendingDao = dao
+        return dao
+    }
+
+    suspend fun activateImport(context: Context, url: String, name: String, importId: String, count: Int) {
+        val db = TvDatabase.get(context)
+        db.withTransaction {
+            db.channels().putEpgSource(TvEpgSourceEntity(url, name, importId, System.currentTimeMillis(), count))
+            db.channels().deleteOldEpgImports(url, importId)
+        }
+    }
+
+    suspend fun discardImport(context: Context, url: String, importId: String) {
+        TvDatabase.get(context).channels().deleteEpgImport(url, importId)
+    }
+
+    suspend fun removeSource(context: Context, url: String) {
+        val db = TvDatabase.get(context)
+        db.withTransaction {
+            db.channels().deleteEpgSourceProgrammes(url)
+            db.channels().deleteEpgSource(url)
+        }
+    }
+
+    suspend fun search(
+        context: Context, channelIds: List<String>, from: Long, to: Long, query: String, limit: Int
+    ): List<ProgramRow> {
+        if (channelIds.isEmpty()) return emptyList()
+        val dao = TvDatabase.get(context).channels()
+        val rows = ArrayList<TvEpgProgrammeEntity>()
+        channelIds.distinct().chunked(400).forEach { chunk ->
+            if (rows.size < limit) {
+                rows += dao.searchEpgProgrammes(chunk, from, to, query, limit - rows.size)
+            }
+        }
+        return rows.distinctBy { "${it.sourceUrl}|${it.channelId}|${it.start}|${it.title}" }
+            .sortedBy { it.start }.take(limit).map {
+                ProgramRow(it.sourceUrl, it.importId, it.channelId, it.title, it.description, it.start, it.stop)
+            }
     }
 }
 
