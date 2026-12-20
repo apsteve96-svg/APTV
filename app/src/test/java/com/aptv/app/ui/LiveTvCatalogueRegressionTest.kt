@@ -155,3 +155,27 @@ class LiveTvCatalogueRegressionTest {
     }
 
 }
+    @Test fun streamingPlaylistParserEmitsBoundedBatches() = kotlinx.coroutines.runBlocking {
+        val file = java.io.File(context.cacheDir, "large-playlist-test.m3u")
+        file.bufferedWriter().use { writer ->
+            writer.appendLine("#EXTM3U")
+            repeat(501) { index ->
+                writer.appendLine("#EXTINF:-1 tvg-id=\"id.$index\" group-title=\"News\",Channel $index")
+                writer.appendLine("https://cdn.example/channel$index.m3u8")
+            }
+        }
+        val sizes = mutableListOf<Int>()
+        val names = mutableListOf<String>()
+
+        val total = parsePlaylistFileInBatches(file) { batch ->
+            sizes += batch.size
+            names += batch.map { it.name }
+        }
+
+        assertEquals(501, total)
+        assertEquals(listOf(250, 250, 1), sizes)
+        assertEquals("Channel 0", names.first())
+        assertEquals("Channel 500", names.last())
+        file.delete()
+    }
+
