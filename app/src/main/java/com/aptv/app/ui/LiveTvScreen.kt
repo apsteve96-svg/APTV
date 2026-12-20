@@ -53,6 +53,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -412,7 +413,7 @@ private suspend fun countReachableDirectStreams(channels: List<LiveChannel>): In
                     }.getOrDefault(false)
                 }
             }
-        }.count { it.await() }
+        }.awaitAll().count { it }
     }
 }
 private suspend fun downloadPlaylist(address: String): List<LiveChannel> =
