@@ -229,7 +229,7 @@ private fun parseM3u(content: String): List<LiveChannel> {
     var pendingName = ""
     var pendingGroup = "Chaînes"
     var pendingTvgId = ""
-    content.lineSequence().take(100_000).forEach { raw ->
+    content.lineSequence().forEach { raw ->
         val line = raw.trim()
         if (line.startsWith("#EXTINF", ignoreCase = true)) {
             val metadata = line.substringAfter("#EXTINF:", "")
@@ -241,14 +241,12 @@ private fun parseM3u(content: String): List<LiveChannel> {
             pendingTvgId = Regex("tvg-id=\"([^\"]*)\"").find(metadata)?.groupValues?.getOrNull(1).orEmpty()
         } else if (line.isNotBlank() && !line.startsWith("#") &&
             (line.startsWith("http://", true) || line.startsWith("https://", true))) {
-            if (channels.size < 10_000) {
-                channels += LiveChannel(
-                    name = pendingName.ifBlank { "Chaîne ${channels.size + 1}" },
-                    url = line,
-                    group = pendingGroup,
-                    tvgId = pendingTvgId
-                )
-            }
+            channels += LiveChannel(
+                name = pendingName.ifBlank { "Chaîne ${channels.size + 1}" },
+                url = line,
+                group = pendingGroup,
+                tvgId = pendingTvgId
+            )
             pendingName = ""
             pendingGroup = "Chaînes"
             pendingTvgId = ""
@@ -280,7 +278,6 @@ private fun parseFamelackJson(content: String, countryCode: String): List<LiveCh
             .mapNotNull { sources.optString(it).trim().takeIf(String::isNotBlank) }
             .firstOrNull { it.startsWith("https://", true) || it.startsWith("http://", true) } ?: continue
         channels += LiveChannel(name, stream, "Famelack · ${countryCode.uppercase(Locale.ROOT)}", item.optString("nanoid"), isBrowserOnlyStream(stream))
-        if (channels.size >= 10_000) break
     }
     return channels.distinctBy { it.url }
 }
@@ -792,11 +789,9 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     color = Color(0xFF9AA8BB), fontSize = 12.sp
                 )
             }
-            if (visibleChannels.size > 250) {
-                Text("Affichage des 250 premières chaînes sur ${visibleChannels.size}. Utilisez la recherche ou les groupes pour affiner.", color = Color(0xFFFFCC80), fontSize = 11.sp)
-            }
+            Text("${visibleChannels.size} chaîne(s) affichée(s)", color = Color(0xFF9AA8BB), fontSize = 11.sp)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                visibleChannels.take(250).forEach { channel ->
+                visibleChannels.forEach { channel ->
                     val isFavorite = favorites.any { it.url == channel.url }
                     var channelFocused by remember(channel.url) { mutableStateOf(false) }
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF1B2A47))) {
