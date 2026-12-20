@@ -725,6 +725,12 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
             return
         }
         loading = true
+        playlistUrl = clean
+        LiveTvStore.save(context, mapOf(
+            "playlist_import_pending" to clean,
+            "playlist_import_pending_source" to sourceLabel,
+            "playlist_import_pending_region" to regionLabel
+        ))
         message = "Connexion à la source TV…"
         scope.launch {
             try {
@@ -758,16 +764,22 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                 file.delete()
                 java.io.File(file.parentFile, file.name.removeSuffix(".part") + ".meta").delete()
                 playlistUrl = clean
-                LiveTvStore.save(context, mapOf("playlist" to clean))
+                LiveTvStore.save(context, mapOf("playlist" to clean, "playlist_import_pending" to "", "playlist_import_pending_source" to "", "playlist_import_pending_region" to ""))
                 message = "$importedTotal chaîne(s) importée(s) depuis $sourceLabel · ${channels.size} au total. Votre bibliothèque existante a été conservée."
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                val partial = java.io.File(context.filesDir, "playlist_imports").listFiles()?.any {
-                    it.name.startsWith("aptv_playlist_") && it.name.endsWith(".part") && it.length() > 0L
-                } == true
+                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(clean.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+                val partialFile = java.io.File(java.io.File(context.filesDir, "playlist_imports"), "aptv_playlist_$digest.part")
+                val partial = partialFile.isFile && partialFile.length() > 0L
+                if (!partial) LiveTvStore.save(context, mapOf(
+                    "playlist_import_pending" to "",
+                    "playlist_import_pending_source" to "",
+                    "playlist_import_pending_region" to ""
+                ))
                 message = (error.message ?: "Impossible de charger la playlist.") +
-                    if (partial) " Les données partielles sont conservées : relancez la même adresse pour reprendre si le serveur accepte HTTP Range." else ""
+                    if (partial) " Les données partielles sont conservées ; APTV reprendra automatiquement cet import au prochain démarrage si le serveur accepte HTTP Range." else ""
             } finally {
                 loading = false
             }
@@ -816,11 +828,18 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
         libraryLoaded = true
     }
 
-    // Compatibility migration runs only after the saved library has loaded.
-    LaunchedEffect(libraryLoaded, savedPlaylist) {
-        if (libraryLoaded && channels.isEmpty() &&
-            (savedPlaylist.startsWith("http://") || savedPlaylist.startsWith("https://"))) {
-            load(savedPlaylist)
+    // Resume a pending import after process/app restart, even when the library already has channels.
+    LaunchedEffect(libraryLoaded) {
+        if (libraryLoaded) {
+            val pending = LiveTvStore.get(context, "playlist_import_pending")
+            val pendingSource = LiveTvStore.get(context, "playlist_import_pending_source", "Playlist")
+            val pendingRegion = LiveTvStore.get(context, "playlist_import_pending_region", "Personnelle")
+            if (pending.startsWith("http://") || pending.startsWith("https://")) {
+                load(pending, pendingSource.ifBlank { "Playlist" }, pendingRegion)
+            } else if (channels.isEmpty() &&
+                (savedPlaylist.startsWith("http://") || savedPlaylist.startsWith("https://"))) {
+                load(savedPlaylist)
+            }
         }
     }
 
