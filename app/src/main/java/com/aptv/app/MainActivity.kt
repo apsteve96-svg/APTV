@@ -50,6 +50,7 @@ import com.aptv.app.ui.LiveTvScreen
 import com.aptv.app.ui.AptvSettings
 import com.aptv.app.ui.AptvVideoSurface
 import com.aptv.app.ui.AptvCastRouteButton
+import com.aptv.app.ui.AptvDlnaCastControls
 import com.aptv.app.browser.DetectedVideo
 import com.aptv.app.player.PlayerStatus
 import com.aptv.app.player.StreamDiagnosticsReader
@@ -618,6 +619,10 @@ private fun PlayerScreen(
             }
             AptvCastRouteButton()
         }
+        AptvDlnaCastControls(
+            mediaUrl = address,
+            mediaTitle = initialVideo?.title ?: "Vidéo APTV"
+        )
 
         OutlinedTextField(
             value = address,
