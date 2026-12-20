@@ -28,7 +28,7 @@ class TvCatalogueRoomRegressionTest {
         )
         TvCatalogueRepository.write(context, "library_channels", listOf(channel))
         TvCatalogueRepository.write(context, "library_favorites", listOf(channel))
-        prefs.edit().putString("library_playlists", """[{"name":"Afrique","url":"https://example.org/list.m3u"}]""").commit()
+        prefs.edit().putString("library_playlists", """[{"name":"Afrique","url":"https://example.org/list.m3u"}]""").putBoolean("room_playlists_migrated", false).commit()
 
         val backup = TvCatalogueRepository.exportBackup(context)
         assertTrue(backup.contains("aptv-tv-backup"))
