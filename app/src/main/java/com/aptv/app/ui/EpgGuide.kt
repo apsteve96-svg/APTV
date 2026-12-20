@@ -79,7 +79,21 @@ private class BoundedInputStream(input: java.io.InputStream, private val maxByte
     }
 }
 
-private fun readXmlText(parser: XmlPullParser): String {\n    val tagDepth = parser.depth\n    val text = StringBuilder()\n    while (true) {\n        when (parser.next()) {\n            XmlPullParser.TEXT, XmlPullParser.CDSECT -> text.append(parser.text)\n            XmlPullParser.END_TAG -> if (parser.depth == tagDepth) return text.toString()\n            XmlPullParser.END_DOCUMENT -> return text.toString()\n        }\n    }\n}\n\nprivate suspend fun importXmlTv(\n    context: Context, address: String, displayName: String, libraryChannels: List<TvGuideChannel>\n): Int = withContext(Dispatchers.IO) {
+private fun readXmlText(parser: XmlPullParser): String {
+    val tagDepth = parser.depth
+    val text = StringBuilder()
+    while (true) {
+        when (parser.next()) {
+            XmlPullParser.TEXT, XmlPullParser.CDSECT -> text.append(parser.text)
+            XmlPullParser.END_TAG -> if (parser.depth == tagDepth) return text.toString()
+            XmlPullParser.END_DOCUMENT -> return text.toString()
+        }
+    }
+}
+
+private suspend fun importXmlTv(
+    context: Context, address: String, displayName: String, libraryChannels: List<TvGuideChannel>
+): Int = withContext(Dispatchers.IO) {
     require(address.startsWith("https://", true) || address.startsWith("http://", true)) {
         "L'adresse XMLTV doit commencer par HTTP ou HTTPS."
     }
