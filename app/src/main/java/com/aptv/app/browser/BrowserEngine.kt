@@ -185,6 +185,7 @@ class BrowserEngine(
 
             webChromeClient = object : WebChromeClient() {
                 override fun onCreateWindow(view: WebView?, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message?): Boolean {
+                    if (!isUserGesture || popupViews.size >= MAX_POPUP_WINDOWS) return false
                     return createPopupWindow(context, resultMsg)
                 }
 
@@ -209,7 +210,7 @@ class BrowserEngine(
                 }
             }
 
-            addJavascriptInterface(bridge, "APTVBridge")
+            installSecureBridge(this)
 
             webViewClient = object : WebViewClient() {
 
