@@ -52,6 +52,10 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
@@ -383,6 +387,34 @@ private suspend fun downloadFamelackCountry(countryCode: String): List<LiveChann
     } finally { connection.disconnect() }
 }
 
+private suspend fun countReachableDirectStreams(channels: List<LiveChannel>): Int = coroutineScope {
+    val candidates = channels.filterNot { it.browserOnly }.distinctBy { canonicalStreamUrl(it.url) }
+    val semaphore = Semaphore(8)
+    candidates.chunked(64).sumOf { batch ->
+        batch.map { channel ->
+            async(Dispatchers.IO) {
+                semaphore.withPermit {
+                    runCatching {
+                        val connection = URL(channel.url).openConnection() as HttpURLConnection
+                        try {
+                            connection.connectTimeout = 3_500
+                            connection.readTimeout = 3_500
+                            connection.instanceFollowRedirects = true
+                            connection.requestMethod = "GET"
+                            connection.setRequestProperty("Range", "bytes=0-0")
+                            connection.setRequestProperty("User-Agent", "APTV/3.1 Android")
+                            val status = connection.responseCode
+                            val type = connection.contentType.orEmpty().lowercase(Locale.ROOT)
+                            if (status !in 200..299 || type.contains("text/html")) return@runCatching false
+                            val stream = connection.inputStream
+                            stream.use { it.read() >= 0 }
+                        } finally { connection.disconnect() }
+                    }.getOrDefault(false)
+                }
+            }
+        }.count { it.await() }
+    }
+}
 private suspend fun downloadPlaylist(address: String): List<LiveChannel> =
     withContext(Dispatchers.IO) {
         val connection = URL(address).openConnection() as HttpURLConnection
@@ -431,6 +463,8 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
     var receiver by remember { mutableStateOf(savedReceiver) }
     var playlistUrl by remember { mutableStateOf(savedPlaylist) }
     var channels by remember { mutableStateOf(emptyList<LiveChannel>()) }
+    var reachableDirectStreams by remember { mutableStateOf<Int?>(null) }
+    var checkingStreams by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Choisissez une liste de chaînes publiques ou ajoutez votre propre playlist M3U.") }
@@ -484,6 +518,15 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                 .onSuccess { result ->
                     if (requestToken == loadToken) {
                         channels = result
+                        reachableDirectStreams = null
+                        checkingStreams = true
+                        scope.launch {
+                            val checked = runCatching { countReachableDirectStreams(result) }.getOrDefault(0)
+                            if (requestToken == loadToken) {
+                                reachableDirectStreams = checked
+                                checkingStreams = false
+                            }
+                        }
                         selectedGroup = "Toutes"
                         libraryTab = "Toutes"
                         playlistUrl = clean
@@ -533,6 +576,15 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                 .onSuccess { result ->
                     if (requestToken == loadToken) {
                         channels = result
+                        reachableDirectStreams = null
+                        checkingStreams = true
+                        scope.launch {
+                            val checked = runCatching { countReachableDirectStreams(result) }.getOrDefault(0)
+                            if (requestToken == loadToken) {
+                                reachableDirectStreams = checked
+                                checkingStreams = false
+                            }
+                        }
                         selectedGroup = "Toutes"
                         libraryTab = "Toutes"
                         famelackCountry = code
@@ -592,6 +644,15 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                 }.onSuccess { result ->
                     if (requestToken == loadToken) {
                         channels = result
+                        reachableDirectStreams = null
+                        checkingStreams = true
+                        scope.launch {
+                            val checked = runCatching { countReachableDirectStreams(result) }.getOrDefault(0)
+                            if (requestToken == loadToken) {
+                                reachableDirectStreams = checked
+                                checkingStreams = false
+                            }
+                        }
                         selectedGroup = "Toutes"
                         libraryTab = "Toutes"
                         sourceMode = "Personnel"
@@ -856,6 +917,9 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                     color = Color(0xFF9AA8BB), fontSize = 12.sp
                 )
             }
+            Text("Total récupéré : ${channels.size} chaîne(s) · ${channels.map { canonicalStreamUrl(it.url) }.distinct().size} flux distinct(s)", color = Color(0xFF9AA8BB), fontSize = 11.sp)
+            Text(when { checkingStreams -> "Vérification réelle des flux directs en cours…" ; reachableDirectStreams != null -> "Flux directs accessibles lors du contrôle : ${reachableDirectStreams} / ${channels.count { !it.browserOnly }}" ; else -> "Flux exploitables : contrôle réseau en attente." }, color = if (checkingStreams) Color(0xFFFFD166) else Color(0xFF19D4C5), fontSize = 11.sp)
+            Text("Liens Web ouverts dans le navigateur : ${channels.count { it.browserOnly }}", color = Color(0xFF9AA8BB), fontSize = 11.sp)
             Text("${visibleChannels.size} chaîne(s) affichée(s)", color = Color(0xFF9AA8BB), fontSize = 11.sp)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 visibleChannels.forEach { channel ->
