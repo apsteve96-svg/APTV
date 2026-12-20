@@ -80,6 +80,7 @@ class LiveTvCatalogueRegressionTest {
         LiveTvStore.writePlaylists(context, playlists)
         assertEquals(playlists, LiveTvStore.readPlaylists(context))
     }
+
     @Test fun reimportedChannelRefreshesKnownMetadataWithoutErasingMissingFields() {
         val existing = LiveChannel(
             name = "Old name", url = "https://cdn.example/live.m3u8",
@@ -154,7 +155,7 @@ class LiveTvCatalogueRegressionTest {
         assertEquals(listOf(channelB), LiveTvStore.readChannels(context, "library_favorites"))
     }
 
-    @Test fun streamingPlaylistParserEmitsBoundedBatches() = kotlinx.coroutines.runBlocking {
+    @Test fun streamingPlaylistParserEmitsBoundedBatches(): Unit = kotlinx.coroutines.runBlocking {
         val file = java.io.File(context.cacheDir, "large-playlist-test.m3u")
         file.bufferedWriter().use { writer ->
             writer.appendLine("#EXTM3U")
