@@ -164,6 +164,22 @@ fun AptvSettings(
     }
 }
 
+private fun profileLabelLocalized(profile: PlaybackProfile, language: AppLanguage): String = tr(language, when (profile) {
+    PlaybackProfile.AUTO -> "settings_profile_auto"
+    PlaybackProfile.STABLE -> "settings_profile_stable"
+    PlaybackProfile.FAST_START -> "settings_profile_fast"
+    PlaybackProfile.LOW_LATENCY -> "settings_profile_low_latency"
+    PlaybackProfile.ECONOMY -> "settings_profile_economy"
+})
+
+private fun profileDescriptionLocalized(profile: PlaybackProfile, language: AppLanguage): String = tr(language, when (profile) {
+    PlaybackProfile.AUTO -> "settings_profile_auto_desc"
+    PlaybackProfile.STABLE -> "settings_profile_stable_desc"
+    PlaybackProfile.FAST_START -> "settings_profile_fast_desc"
+    PlaybackProfile.LOW_LATENCY -> "settings_profile_latency_desc"
+    PlaybackProfile.ECONOMY -> "settings_profile_economy_desc"
+})
+
 private fun seconds(ms: Int): String = "%.1f s".format(ms / 1000.0)
 
 @Composable
@@ -212,7 +228,7 @@ private fun SettingsContent(
                 val deviceProfile = remember { VideoEnhancementEngine.detectDevice(context) }
                 ChoiceRow(
                     selected = settings.videoEnhancementMode == VideoEnhancementMode.STANDARD,
-                    title = "Standard",
+                    title = tr(language, "settings_standard"),
                     description = tr(language, "settings_standard_desc")
                 ) {
                     val next = settings.copy(videoEnhancementMode = VideoEnhancementMode.STANDARD)
@@ -221,7 +237,7 @@ private fun SettingsContent(
                 }
                 ChoiceRow(
                     selected = settings.videoEnhancementMode == VideoEnhancementMode.ENHANCED,
-                    title = "Amélioré — GPU",
+                    title = tr(language, "settings_enhanced_gpu"),
                     description = tr(language, "settings_gpu_desc")
                 ) {
                     if (deviceProfile.supportsGpuEffects) {
@@ -243,8 +259,8 @@ private fun SettingsContent(
                 PlaybackProfile.values().forEach { profile ->
                     ChoiceRow(
                         selected = settings.profile == profile,
-                        title = profileLabel(profile),
-                        description = profileDescription(profile)
+                        title = profileLabelLocalized(profile, language),
+                        description = profileDescriptionLocalized(profile, language)
                     ) { update(settings.copy(profile = profile)) }
                 }
                 val config = remember(settings.profile) {
@@ -256,7 +272,7 @@ private fun SettingsContent(
                 InfoLine(tr(language, "settings_after_interrupt"), seconds(config.afterRebufferMs))
                 SwitchRow(
                     title = tr(language, "settings_live_delay"),
-                    description = "Activé uniquement si le flux HLS/DASH fournit une fenêtre de direct consultable.",
+                    description = tr(language, "settings_live_delay_desc"),
                     checked = settings.liveDelayEnabled,
                     language = language
                 ) { update(settings.copy(liveDelayEnabled = it)) }
@@ -275,7 +291,7 @@ private fun SettingsContent(
             SettingsCategory.BROWSER -> {
                 SwitchRow(
                     title = tr(language, "settings_save_history"),
-                    description = "Conserver les pages visitées et les vidéos lues.",
+                    description = tr(language, "settings_save_history_desc"),
                     checked = settings.saveHistory,
                     language = language
                 ) { update(settings.copy(saveHistory = it)) }
