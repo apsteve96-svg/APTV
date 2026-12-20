@@ -129,7 +129,9 @@ internal object TvCatalogueRepository {
         }
     }
 
-    fun exportBackup(context: Context): String = runBlocking {
+    fun exportBackup(context: Context): String {
+        listOf("library_channels", "library_favorites", "library_recent").forEach { read(context, it) }
+        return runBlocking {
         withContext(Dispatchers.IO) {
             val db = TvDatabase.get(context)
             val keys = listOf("library_channels", "library_favorites", "library_recent")
@@ -154,6 +156,7 @@ internal object TvCatalogueRepository {
             root.put("playlists", prefs.getString("library_playlists", "[]"))
             root.toString()
         }
+        }
     }
 
     fun restoreBackup(context: Context, raw: String): Int {
@@ -162,6 +165,16 @@ internal object TvCatalogueRepository {
         require(root.optInt("version") == 1) { "Version de sauvegarde non prise en charge." }
         val libraries = root.getJSONObject("libraries")
         val keys = listOf("library_channels", "library_favorites", "library_recent")
+        val playlistsRaw = root.optString("playlists", "[]")
+        val playlistArray = JSONArray(playlistsRaw)
+        val validPlaylists = JSONArray()
+        for (i in 0 until playlistArray.length()) {
+            val item = playlistArray.optJSONObject(i) ?: continue
+            val url = item.optString("url")
+            if (url.startsWith("http://") || url.startsWith("https://")) {
+                validPlaylists.put(JSONObject().put("name", item.optString("name", "Ma playlist")).put("url", url))
+            }
+        }
         val parsed = keys.associateWith { key ->
             val array = libraries.optJSONArray(key) ?: JSONArray()
             (0 until array.length()).mapNotNull { i ->
@@ -184,6 +197,10 @@ internal object TvCatalogueRepository {
                             db.channels().replaceLibrary(key, channels.map { TvChannelEntity.from(key, it) })
                         }
                     }
+                    val prefs = context.getSharedPreferences("aptv_live_tv", Context.MODE_PRIVATE)
+                    val editor = prefs.edit().putString("library_playlists", validPlaylists.toString())
+                    keys.forEach { editor.putBoolean("room_migrated_$it", true) }
+                    editor.commit()
                 }
             }
         }
