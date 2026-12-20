@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, 'work/**']
+    branches: [main, 'work/**', 'fix/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -62,5 +62,5 @@ jobs:
           name: APTV-debug
           path: app/build/outputs/apk/debug/app-debug.apk
 
-# Rebuild trigger: add independent Free-TV catalog 2026-12-20-2.
+# Build validation also runs for fix/** branches.
 
