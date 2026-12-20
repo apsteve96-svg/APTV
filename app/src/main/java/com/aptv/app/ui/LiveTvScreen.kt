@@ -453,6 +453,19 @@ fun LiveTvScreen(controller: MediaController?, tvMode: Boolean = false, language
                         }
                     }
                 }
+                Text("AUTRE CATALOGUE INDÉPENDANT · FREE-TV", color = Color(0xFF8FC7FF), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("Playlist mondiale de chaînes annoncées comme gratuites par le projet Free-TV. Import cumulatif : les chaînes existantes restent en place.", color = Color(0xFF9AA8BB), fontSize = 11.sp)
+                OutlinedButton(
+                    onClick = {
+                        val freeTvUrl = "https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8"
+                        playlistUrl = freeTvUrl
+                        load(freeTvUrl)
+                    },
+                    enabled = !loading,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("＋ Importer le catalogue mondial Free-TV")
+                }
                 Text("NOUVEAUX FLUX FAMELACK · IMPORT SANS SUPPRIMER LES CHAÎNES EXISTANTES", color = Color(0xFFFFD166), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 Text("Catalogues TV publics par pays. Les flux importés sont ajoutés à votre bibliothèque et les doublons sont évités.", color = Color(0xFF9AA8BB), fontSize = 11.sp)
                 Row(
