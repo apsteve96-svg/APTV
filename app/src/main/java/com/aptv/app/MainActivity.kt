@@ -60,6 +60,7 @@ import com.aptv.app.settings.profileLabel
 import com.aptv.app.i18n.AppLanguage
 import com.aptv.app.i18n.AppLanguageRepository
 import com.aptv.app.i18n.tr
+import com.aptv.app.i18n.isRightToLeft
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.LayoutDirection
@@ -248,7 +249,7 @@ private fun APTVApp() {
         page = AppPage.HOME
     }
 
-    CompositionLocalProvider(LocalLayoutDirection provides if (language == AppLanguage.ARABIC) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+    CompositionLocalProvider(LocalLayoutDirection provides if (language.isRightToLeft()) LayoutDirection.Rtl else LayoutDirection.Ltr) {
     Scaffold(
         containerColor = AppBackground,
         topBar = {
@@ -534,10 +535,14 @@ private fun PlayerScreen(
             else -> null
         }
 
-        val builder = MediaItem.Builder().setUri(Uri.parse(cleanUrl))
+        val builder = MediaItem.Builder()
+            .setMediaId(cleanUrl)
+            .setUri(Uri.parse(cleanUrl))
         if (mime != null) builder.setMimeType(mime)
 
-        player.setMediaItem(builder.build())
+        // ResumeStore only records finite VOD positions; live items are never saved.
+        val resumePositionMs = com.aptv.app.player.ResumeStore.get(context, cleanUrl)
+        player.setMediaItem(builder.build(), resumePositionMs)
         if (settings.saveHistory) {
             com.aptv.app.data.VideoHistory.add(context, cleanUrl)
         }

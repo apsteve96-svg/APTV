@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'work/**', 'fix/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -51,16 +51,21 @@ jobs:
             echo "Aucun keystore fourni : signature debug Android standard."
           fi
 
+      - name: Run regression tests
+        run: gradle --no-daemon :app:testDebugUnitTest
+
       - name: Build APK
         env:
           APTV_KS_PASS: ${{ secrets.APTV_KS_PASS }}
         run: gradle --no-daemon :app:assembleDebug
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      # Publish the APK as an individual file, not a ZIP archive.
+      - name: Upload APK (direct file)
+        uses: actions/upload-artifact@v7
         with:
-          name: APTV-debug
+          name: app-debug.apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          archive: false
+          retention-days: 30
 
-# Rebuild trigger: clean APTV APK compilation request 2026-12-12-2.
-
+# Build validation also runs for fix/** branches.

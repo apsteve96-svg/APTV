@@ -39,6 +39,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.aptv.app.data.AppRepository
 import com.aptv.app.player.BufferProfiles
 import com.aptv.app.player.VideoEnhancementEngine
@@ -80,7 +85,8 @@ fun AptvSettings(
         SettingsRepository.save(context, value)
     }
 
-    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val config = LocalConfiguration.current
+    val wide = config.screenWidthDp >= 600 && config.fontScale < 1.3f
 
     if (wide) {
         Row(
@@ -158,6 +164,22 @@ fun AptvSettings(
     }
 }
 
+private fun profileLabelLocalized(profile: PlaybackProfile, language: AppLanguage): String = tr(language, when (profile) {
+    PlaybackProfile.AUTO -> "settings_profile_auto"
+    PlaybackProfile.STABLE -> "settings_profile_stable"
+    PlaybackProfile.FAST_START -> "settings_profile_fast"
+    PlaybackProfile.LOW_LATENCY -> "settings_profile_low_latency"
+    PlaybackProfile.ECONOMY -> "settings_profile_economy"
+})
+
+private fun profileDescriptionLocalized(profile: PlaybackProfile, language: AppLanguage): String = tr(language, when (profile) {
+    PlaybackProfile.AUTO -> "settings_profile_auto_desc"
+    PlaybackProfile.STABLE -> "settings_profile_stable_desc"
+    PlaybackProfile.FAST_START -> "settings_profile_fast_desc"
+    PlaybackProfile.LOW_LATENCY -> "settings_profile_latency_desc"
+    PlaybackProfile.ECONOMY -> "settings_profile_economy_desc"
+})
+
 private fun seconds(ms: Int): String = "%.1f s".format(ms / 1000.0)
 
 @Composable
@@ -189,23 +211,25 @@ private fun SettingsContent(
 
         when (category) {
             SettingsCategory.PLAYBACK -> {
-                InfoLine("Profil actif", profileLabel(settings.profile))
+                InfoLine(tr(language, "settings_active_profile"), profileLabel(settings.profile))
                 SwitchRow(
-                    title = "Lecture automatique",
-                    description = "Démarrer automatiquement les vidéos ouvertes.",
-                    checked = settings.autoplay
+                    title = tr(language, "settings_autoplay"),
+                    description = tr(language, "settings_autoplay_desc"),
+                    checked = settings.autoplay,
+                    language = language
                 ) { update(settings.copy(autoplay = it)) }
                 SwitchRow(
-                    title = "Garder l'écran allumé",
-                    description = "Empêcher la mise en veille pendant la lecture.",
-                    checked = settings.keepScreenOn
+                    title = tr(language, "settings_keep_screen"),
+                    description = tr(language, "settings_keep_screen_desc"),
+                    checked = settings.keepScreenOn,
+                    language = language
                 ) { update(settings.copy(keepScreenOn = it)) }
-                Text("AMÉLIORATION DE L’IMAGE", color = AptvColors.Turquoise, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(tr(language, "settings_image"), color = AptvColors.Turquoise, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 val deviceProfile = remember { VideoEnhancementEngine.detectDevice(context) }
                 ChoiceRow(
                     selected = settings.videoEnhancementMode == VideoEnhancementMode.STANDARD,
-                    title = "Standard",
-                    description = "Lecture matérielle normale, consommation minimale."
+                    title = tr(language, "settings_standard"),
+                    description = tr(language, "settings_standard_desc")
                 ) {
                     val next = settings.copy(videoEnhancementMode = VideoEnhancementMode.STANDARD)
                     update(next)
@@ -213,8 +237,8 @@ private fun SettingsContent(
                 }
                 ChoiceRow(
                     selected = settings.videoEnhancementMode == VideoEnhancementMode.ENHANCED,
-                    title = "Amélioré — GPU",
-                    description = "Correction légère de luminosité, contraste, couleurs et rééchantillonnage Lanczos."
+                    title = tr(language, "settings_enhanced_gpu"),
+                    description = tr(language, "settings_gpu_desc")
                 ) {
                     if (deviceProfile.supportsGpuEffects) {
                         val next = settings.copy(videoEnhancementMode = VideoEnhancementMode.ENHANCED)
@@ -225,48 +249,51 @@ private fun SettingsContent(
                         }
                     }
                 }
-                InfoLine("Compatibilité GPU", if (deviceProfile.supportsGpuEffects) "Compatible" else "Limitée")
+                InfoLine(tr(language, "settings_gpu_compat"), if (deviceProfile.supportsGpuEffects) tr(language, "settings_compatible") else tr(language, "settings_limited"))
                 Note(deviceProfile.reason)
-                Note("Le mode IA reste désactivé : aucun modèle neuronal temps réel n’est encore intégré ni validé. La réduction du bruit et la netteté spatiale avancée nécessitent un traitement dédié.")
-                Note("La qualité vidéo se choisit dans le lecteur, parmi les résolutions réellement proposées par le flux.")
+                Note(tr(language, "settings_ai_note"))
+                Note(tr(language, "settings_quality_note"))
             }
 
             SettingsCategory.BUFFER -> {
                 PlaybackProfile.values().forEach { profile ->
                     ChoiceRow(
                         selected = settings.profile == profile,
-                        title = profileLabel(profile),
-                        description = profileDescription(profile)
+                        title = profileLabelLocalized(profile, language),
+                        description = profileDescriptionLocalized(profile, language)
                     ) { update(settings.copy(profile = profile)) }
                 }
                 val config = remember(settings.profile) {
                     BufferProfiles.configFor(settings.profile, context)
                 }
-                InfoLine("Buffer minimal", seconds(config.minBufferMs))
-                InfoLine("Buffer maximal", seconds(config.maxBufferMs))
-                InfoLine("Avant démarrage", seconds(config.startPlaybackMs))
-                InfoLine("Après interruption", seconds(config.afterRebufferMs))
+                InfoLine(tr(language, "settings_buffer_min"), seconds(config.minBufferMs))
+                InfoLine(tr(language, "settings_buffer_max"), seconds(config.maxBufferMs))
+                InfoLine(tr(language, "settings_before_start"), seconds(config.startPlaybackMs))
+                InfoLine(tr(language, "settings_after_interrupt"), seconds(config.afterRebufferMs))
                 SwitchRow(
-                    title = "Décalage du direct — 30 secondes",
-                    description = "Activé uniquement si le flux HLS/DASH fournit une fenêtre de direct consultable.",
-                    checked = settings.liveDelayEnabled
+                    title = tr(language, "settings_live_delay"),
+                    description = tr(language, "settings_live_delay_desc"),
+                    checked = settings.liveDelayEnabled,
+                    language = language
                 ) { update(settings.copy(liveDelayEnabled = it)) }
                 SwitchRow(
-                    title = "Reconnexion automatique",
-                    description = "Réessayer les erreurs réseau temporaires avec un délai progressif (3 tentatives maximum).",
-                    checked = settings.automaticReconnect
+                    title = tr(language, "settings_reconnect"),
+                    description = tr(language, "settings_reconnect_desc"),
+                    checked = settings.automaticReconnect,
+                    language = language
                 ) { update(settings.copy(automaticReconnect = it)) }
-                InfoLine("Qualité vidéo", "Automatique")
-                InfoLine("Adaptation au réseau", "Activée")
-                Note("La qualité et le débit sont ajustés par la sélection adaptative Media3. Le décalage de 30 s est une cible de lecture en retard sur le direct, pas 30 s de téléchargement garanti. Les flux sans fenêtre DVR peuvent l'ignorer.")
-                Note("Changer de profil pendant une lecture relance brièvement le lecteur à la même position.")
+                InfoLine(tr(language, "settings_quality"), tr(language, "settings_auto"))
+                InfoLine(tr(language, "settings_network_adaptation"), tr(language, "settings_enabled"))
+                Note(tr(language, "settings_buffer_note"))
+                Note(tr(language, "settings_profile_note"))
             }
 
             SettingsCategory.BROWSER -> {
                 SwitchRow(
-                    title = "Enregistrer l'historique",
-                    description = "Conserver les pages visitées et les vidéos lues.",
-                    checked = settings.saveHistory
+                    title = tr(language, "settings_save_history"),
+                    description = tr(language, "settings_save_history_desc"),
+                    checked = settings.saveHistory,
+                    language = language
                 ) { update(settings.copy(saveHistory = it)) }
                 Button(
                     onClick = {
@@ -278,12 +305,12 @@ private fun SettingsContent(
                         contentColor = AptvColors.TextMain
                     )
                 ) {
-                    Text("Effacer l'historique de navigation")
+                    Text(tr(language, "settings_clear_history"))
                 }
                 if (historyCleared) {
-                    Note("Historique de navigation effacé.")
+                    Note(tr(language, "settings_history_cleared"))
                 }
-                Note("Les favoris s'ajoutent avec l'étoile du navigateur.")
+                Note(tr(language, "settings_favorites_hint"))
             }
 
             SettingsCategory.APP -> {
@@ -306,11 +333,11 @@ private fun SettingsContent(
                     }
                 }
                 InfoLine("APTV — Ultimate Personal Edition", version)
-                InfoLine("Appareil", Build.MANUFACTURER + " " + Build.MODEL)
-                InfoLine("Android", Build.VERSION.RELEASE)
-                Text("DIAGNOSTICS AUTOMATIQUES GITHUB", color = AptvColors.Turquoise, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                InfoLine(tr(language, "settings_device"), Build.MANUFACTURER + " " + Build.MODEL)
+                InfoLine(tr(language, "settings_android"), Build.VERSION.RELEASE)
+                Text(tr(language, "settings_github_diagnostics"), color = AptvColors.Turquoise, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "Pour transmettre automatiquement les erreurs à GitHub, colle une fois un jeton finement limité au dépôt APTV, avec la permission Issues : Read and write. Le jeton est chiffré dans le stockage sécurisé Android et n'est jamais ajouté au code source.",
+                    tr(language, "settings_github_help"),
                     color = AptvColors.TextMuted,
                     fontSize = 12.sp,
                     lineHeight = 18.sp
@@ -319,7 +346,7 @@ private fun SettingsContent(
                     value = githubToken,
                     onValueChange = { githubToken = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Jeton GitHub (fine-grained)") },
+                    label = { Text(tr(language, "settings_github_token")) },
                     placeholder = { Text("github_pat_…") },
                     singleLine = true
                 )
@@ -337,7 +364,7 @@ private fun SettingsContent(
                         containerColor = AptvColors.Blue,
                         contentColor = AptvColors.TextMain
                     )
-                ) { Text("Enregistrer et activer l'envoi automatique") }
+                ) { Text(tr(language, "settings_save_enable")) }
                 if (githubReportStatus.isNotBlank()) Note(githubReportStatus)
             }
         }
@@ -362,14 +389,18 @@ private fun InfoLine(label: String, value: String) {
             .clip(RoundedCornerShape(12.dp))
             .background(AptvColors.Card)
             .padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = AptvColors.TextMuted, fontSize = 13.sp)
+        Text(label, modifier = Modifier.weight(1f), color = AptvColors.TextMuted, fontSize = 13.sp, softWrap = true)
         Text(
             value,
+            modifier = Modifier.weight(1f),
             color = AptvColors.TextMain,
             fontSize = 13.sp,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Medium,
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            softWrap = true
         )
     }
 }
@@ -378,6 +409,9 @@ private fun InfoLine(label: String, value: String) {
 private fun FocusRow(
     selected: Boolean,
     onClick: () -> Unit,
+    semanticRole: Role = Role.Button,
+    semanticDescription: String? = null,
+    stateLabel: String? = null,
     content: @Composable RowScope.() -> Unit
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -397,6 +431,11 @@ private fun FocusRow(
                 shape = shape
             )
             .onFocusChanged { focused = it.isFocused }
+            .semantics {
+                role = semanticRole
+                if (semanticDescription != null) contentDescription = semanticDescription
+                if (semanticRole == Role.Switch && stateLabel != null) stateDescription = stateLabel
+            }
             .clickable(onClick = onClick)
             .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -425,9 +464,16 @@ private fun SwitchRow(
     title: String,
     description: String,
     checked: Boolean,
+    language: AppLanguage,
     onChange: (Boolean) -> Unit
 ) {
-    FocusRow(selected = false, onClick = { onChange(!checked) }) {
+    FocusRow(
+        selected = checked,
+        onClick = { onChange(!checked) },
+        semanticRole = Role.Switch,
+        semanticDescription = title,
+        stateLabel = if (checked) tr(language, "settings_enabled") else tr(language, "settings_disabled")
+    ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, color = AptvColors.TextMain, fontWeight = FontWeight.Medium)
             Text(description, color = AptvColors.TextMuted, fontSize = 12.sp, lineHeight = 17.sp)
@@ -461,6 +507,7 @@ private fun CategoryItem(
                 shape = shape
             )
             .onFocusChanged { focused = it.isFocused }
+            .semantics { contentDescription = label; role = Role.Button; stateDescription = if (selected) "Selected" else "Not selected" }
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 11.dp)
     ) {

@@ -28,6 +28,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.Brush
@@ -156,6 +161,7 @@ private fun AptvNavItem(label: String, selected: Boolean, onClick: () -> Unit, t
                 shape = shape
             )
             .onFocusChanged { focused = it.isFocused }
+            .semantics { contentDescription = label; role = Role.Button; stateDescription = if (selected) "Selected" else "Not selected" }
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .graphicsLayer {
                 val scale = if (focused && tvMode) 1.06f else 1f
