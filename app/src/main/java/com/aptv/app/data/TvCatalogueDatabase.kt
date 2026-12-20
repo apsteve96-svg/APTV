@@ -143,6 +143,9 @@ internal interface TvChannelDao {
     @Query("DELETE FROM epg_sources WHERE sourceUrl = :url")
     suspend fun deleteEpgSource(url: String)
 
+    @Query("DELETE FROM epg_programmes WHERE NOT EXISTS (SELECT 1 FROM epg_sources s WHERE s.sourceUrl = epg_programmes.sourceUrl AND s.activeImportId = epg_programmes.importId)")
+    suspend fun cleanupInactiveEpgImports()
+
     @Query("""
         SELECT p.* FROM epg_programmes p
         INNER JOIN epg_sources s
@@ -187,8 +190,11 @@ internal object TvEpgRepository {
         val title: String, val description: String, val start: Long, val stop: Long
     )
 
-    suspend fun getSources(context: Context): List<TvEpgSourceEntity> =
-        TvDatabase.get(context).channels().getEpgSources()
+    suspend fun getSources(context: Context): List<TvEpgSourceEntity> {
+        val db = TvDatabase.get(context)
+        db.channels().cleanupInactiveEpgImports()
+        return db.channels().getEpgSources()
+    }
 
     suspend fun insertPrograms(context: Context, rows: List<ProgramRow>) {
         if (rows.isEmpty()) return
